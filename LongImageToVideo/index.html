@@ -1,0 +1,3050 @@
+<!DOCTYPE html>
+<!--
+  长图滚动视频生成器（单文件 HTML 工具 · 无需构建 · 无第三方依赖除 FFmpeg.wasm）
+  ==========================================================================================
+  目标运行环境：
+    · 桌面端：Chrome / Edge / Firefox / Safari（Windows / macOS / Linux）
+    · 移动端：Android Chrome、iOS Safari 15+、HarmonyOS（ArkWeb 内核）浏览器
+  运行说明：
+    · 首次点击「生成视频」时需联网从 CDN 加载 FFmpeg 引擎
+      （@ffmpeg/ffmpeg 0.12.6 + 单线程 @ffmpeg/core 0.12.6，约 30 MB，首次加载约 10~30 秒）
+    · 建议通过本地 HTTP 服务打开本文件（本目录执行 `python3 -m http.server 8080` 后访问
+      http://localhost:8080/ ），直接双击 file:// 打开在部分浏览器可能受限
+    · 图片全程在浏览器本地用 Canvas + FFmpeg.wasm 处理，不会上传到任何服务器
+  代码结构：
+    0. 工具函数 / 平台识别
+    1. 实时计算 computePlan() —— 严格按 D / N / T 时长公式
+    2. 长图预览 —— Pointer Events 单指平移、双指捏合缩放、滚轮平移、取景框预览
+    3. 参数读取与界面渲染
+    4. FFmpeg 引擎加载（单线程 core 规避 SharedArrayBuffer；内联 worker 规避跨域 worker 兼容问题）
+    5. 尺寸预缩放 renderScaledImage() / 滤镜拼接 buildFilterGraph() / 命令参数 buildFFmpegArgs()
+    6. 生成流程 + 下载兼容分支（桌面 / iOS / Android 内嵌浏览器）
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f4fb">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090b14">
+  <meta name="description" content="浏览器本地运行的长图滚动视频生成器：导入长图，实时计算时长，用 FFmpeg.wasm 导出滚动 MP4，支持桌面与移动端。">
+  <title>长图滚动视频生成器 · 本地生成 MP4</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M32 14v24m-9-9 9 9 9-9' stroke='white' stroke-width='6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+  <style>
+    /* ============================================================
+     * 1. 主题变量（light / dark 跟随系统 color-scheme）
+     * ============================================================ */
+    :root {
+      color-scheme: light dark;
+      --bg: #f2f4fb;
+      --card: #ffffff;
+      --card-2: #f6f7fc;
+      --text: #131629;
+      --text-2: #3b415c;
+      --muted: #6b7391;
+      --border: rgba(19, 22, 41, .09);
+      --border-strong: rgba(19, 22, 41, .17);
+      --accent: #4f46e5;
+      --accent-2: #8b5cf6;
+      --accent-soft: rgba(79, 70, 229, .085);
+      --accent-ring: rgba(79, 70, 229, .18);
+      --accent-line: rgba(79, 70, 229, .3);
+      --btn-primary-text: #ffffff;
+      --ok: #0e9f6e;
+      --ok-soft: rgba(16, 185, 129, .12);
+      --ok-line: rgba(16, 185, 129, .3);
+      --warn: #b45309;
+      --warn-soft: rgba(245, 158, 11, .12);
+      --warn-line: rgba(245, 158, 11, .32);
+      --err: #dc2626;
+      --err-soft: rgba(239, 68, 68, .08);
+      --err-line: rgba(239, 68, 68, .3);
+      --info: #2563eb;
+      --info-soft: rgba(59, 130, 246, .08);
+      --info-line: rgba(59, 130, 246, .25);
+      --track: #d8dcec;
+      --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 18px 42px -24px rgba(16, 24, 40, .28);
+      --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+      --radius: 20px;
+      --canvas-bg: #eceff7;
+      --checker: rgba(19, 22, 41, .045);
+      --scrim: rgba(8, 10, 24, .52);
+      --frame: #ffffff;
+      --bar-bg: rgba(255, 255, 255, .88);
+      --glow-1: rgba(99, 102, 241, .15);
+      --glow-2: rgba(168, 85, 247, .1);
+      --toast-bg: #161a2e;
+      --toast-text: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #090b14;
+        --card: #121627;
+        --card-2: #191e33;
+        --text: #eef1ff;
+        --text-2: #c3c9e6;
+        --muted: #9099be;
+        --border: rgba(255, 255, 255, .08);
+        --border-strong: rgba(255, 255, 255, .17);
+        --accent: #818cf8;
+        --accent-2: #c084fc;
+        --accent-soft: rgba(129, 140, 248, .14);
+        --accent-ring: rgba(129, 140, 248, .22);
+        --accent-line: rgba(129, 140, 248, .4);
+        --btn-primary-text: #0c0f1e;
+        --ok: #34d399;
+        --ok-soft: rgba(52, 211, 153, .12);
+        --ok-line: rgba(52, 211, 153, .3);
+        --warn: #fbbf24;
+        --warn-soft: rgba(251, 191, 36, .1);
+        --warn-line: rgba(251, 191, 36, .3);
+        --err: #f87171;
+        --err-soft: rgba(248, 113, 113, .1);
+        --err-line: rgba(248, 113, 113, .3);
+        --info: #93c5fd;
+        --info-soft: rgba(96, 165, 250, .1);
+        --info-line: rgba(96, 165, 250, .28);
+        --track: #2c3350;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 26px 54px -26px rgba(0, 0, 0, .75);
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
+        --canvas-bg: #0b0f1e;
+        --checker: rgba(255, 255, 255, .04);
+        --scrim: rgba(2, 4, 12, .62);
+        --frame: #c7d2fe;
+        --bar-bg: rgba(15, 19, 36, .88);
+        --glow-1: rgba(99, 102, 241, .2);
+        --glow-2: rgba(168, 85, 247, .12);
+        --toast-bg: #eef1ff;
+        --toast-text: #0b0e1c;
+      }
+    }
+
+    /* ============================================================
+     * 2. 基础重置与页面
+     * ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(1100px 560px at 88% -12%, var(--glow-1), transparent 62%),
+        radial-gradient(880px 520px at -8% 6%, var(--glow-2), transparent 58%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+    button { font: inherit; color: inherit; }
+    input { font-family: inherit; }
+    button, a, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    h1, h2, h3, p { overflow-wrap: anywhere; }
+
+    .app {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding:
+        max(16px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        calc(26px + env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+    }
+    @media (min-width: 1024px) {
+      .app { padding: 24px 28px 30px; }
+    }
+
+    .sr-only {
+      position: absolute !important;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ============================================================
+     * 3. 顶部栏
+     * ============================================================ */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-icon {
+      flex: none;
+      width: 46px; height: 46px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      color: var(--btn-primary-text);
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 10px 22px -10px var(--accent);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(19px, 2.3vw, 24px);
+      font-weight: 800;
+      letter-spacing: -.02em;
+      line-height: 1.25;
+    }
+    .brand p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .privacy-badge, .engine-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      white-space: nowrap;
+    }
+    .privacy-badge { color: var(--ok); }
+    .engine-pill .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted);
+      flex: none;
+    }
+    .engine-pill[data-state="loading"] .dot { background: var(--warn); animation: pulse 1.1s ease-in-out infinite; }
+    .engine-pill[data-state="ready"] .dot { background: var(--ok); }
+    .engine-pill[data-state="error"] .dot { background: var(--err); }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+
+    .compat-banner {
+      margin-bottom: 14px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.6;
+      color: var(--err);
+      background: var(--err-soft);
+      border: 1px solid var(--err-line);
+    }
+    .compat-banner.notice {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: var(--warn-line);
+      font-weight: 500;
+      font-size: 13px;
+    }
+
+    /* ============================================================
+     * 4. 布局：桌面左右分栏，移动单列堆叠
+     * ============================================================ */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    @media (max-width: 1023.98px) {
+      .layout { display: flex; flex-direction: column; gap: 14px; }
+      .col { display: contents; }
+      .preview-card { order: 1; }
+      .params-card { order: 2; }
+      .calc-card { order: 3; }
+      .result-card { order: 4; }
+      .action-card { order: 5; }
+      /* 移动端：未生成结果前不占位 */
+      .result-card:not(.has-result) { display: none; }
+      .app { padding-bottom: calc(var(--action-h, 104px) + 24px); }
+    }
+
+    .card {
+      position: relative;
+      min-width: 0;
+      padding: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    @media (min-width: 700px) {
+      .card { padding: 20px 22px; }
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card-head h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 750;
+      letter-spacing: .01em;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-head h2::before {
+      content: "";
+      width: 4px; height: 15px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, var(--accent), var(--accent-2));
+      flex: none;
+    }
+    .sub { margin: 0; font-size: 12.5px; color: var(--muted); }
+
+    /* ============================================================
+     * 5. 预览卡片
+     * ============================================================ */
+    .zoom-tools { display: flex; align-items: center; gap: 6px; }
+    .icon-btn, .ghost-btn {
+      min-width: 44px; min-height: 44px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--card-2);
+      font-size: 14px;
+      font-weight: 650;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color .15s, background .15s, transform .1s;
+    }
+    .icon-btn { font-size: 20px; line-height: 1; padding: 0; }
+    .icon-btn:hover, .ghost-btn:hover { border-color: var(--accent-line); background: var(--accent-soft); }
+    .icon-btn:active, .ghost-btn:active { transform: scale(.95); }
+    .icon-btn:focus-visible, .ghost-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .zoom-label {
+      min-width: 46px;
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .viewport {
+      position: relative;
+      height: clamp(280px, 44vh, 520px);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background-color: var(--canvas-bg);
+      background-image:
+        linear-gradient(45deg, var(--checker) 25%, transparent 25%, transparent 75%, var(--checker) 75%),
+        linear-gradient(45deg, var(--checker) 25%, transparent 25%, transparent 75%, var(--checker) 75%);
+      background-size: 22px 22px;
+      background-position: 0 0, 11px 11px;
+      touch-action: none;                 /* 触摸手势全部交给 Pointer Events 处理 */
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .viewport.ready { cursor: grab; }
+    .viewport.dragging { cursor: grabbing; }
+    .viewport.dragover { outline: 2px dashed var(--accent); outline-offset: -8px; }
+
+    #previewImg {
+      position: absolute;
+      left: 0; top: 0;
+      display: block;
+      max-width: none;
+      max-height: none;
+      transform-origin: 0 0;
+      will-change: transform;
+      pointer-events: none;
+      -webkit-user-drag: none;
+      user-select: none;
+    }
+
+    .empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 18px;
+      text-align: center;
+    }
+    .empty-icon {
+      width: 50px; height: 50px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px dashed var(--accent-line);
+    }
+    .empty h3 { margin: 2px 0 0; font-size: 16px; font-weight: 750; }
+    .empty p { margin: 0; font-size: 12.5px; color: var(--muted); max-width: 330px; }
+    .empty .empty-tip { font-size: 12px; opacity: .85; }
+
+    /* 视频取景框：在预览图上标出视频画面位置，并用阴影压暗框外区域 */
+    .crop-frame {
+      position: absolute;
+      left: 0; top: 0;
+      overflow: hidden;
+      border: 2px solid var(--frame);
+      border-radius: 4px;
+      box-shadow: 0 0 0 9999px var(--scrim), 0 0 0 1px rgba(0, 0, 0, .35) inset;
+      pointer-events: none;
+      z-index: 2;
+      will-change: transform, width, height;
+    }
+    .crop-tag {
+      position: absolute;
+      left: 6px; top: 6px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .02em;
+      color: #fff;
+      background: rgba(15, 18, 36, .68);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      white-space: nowrap;
+    }
+
+    .preview-foot { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .meta-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      color: var(--muted);
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    .chip b { color: var(--text); font-weight: 700; }
+
+    .scrub {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 2px 10px 2px 4px;
+      border-radius: 14px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+    .play-btn {
+      flex: none;
+      width: 44px; height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent-line);
+      background: var(--card);
+      color: var(--accent);
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .1s, background .15s;
+    }
+    .play-btn:hover { background: var(--accent-soft); }
+    .play-btn:active { transform: scale(.94); }
+    .play-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .play-btn:disabled { opacity: .38; cursor: not-allowed; }
+    .play-btn .ic-pause { display: none; }
+    .play-btn.playing .ic-play { display: none; }
+    .play-btn.playing .ic-pause { display: block; }
+    .scrub input[type="range"] {
+      flex: 1;
+      min-width: 0;
+      height: 44px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .scrub input[type="range"]:disabled { opacity: .35; cursor: not-allowed; }
+    .scrub-pos {
+      flex: none;
+      min-width: 84px;
+      text-align: right;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .hint-line { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+    /* ============================================================
+     * 6. 参数配置卡片
+     * ============================================================ */
+    .param-group {
+      padding: 14px 0;
+      border-top: 1px dashed var(--border);
+    }
+    .param-group:first-of-type { border-top: 0; padding-top: 0; }
+    .param-group:last-of-type { padding-bottom: 2px; }
+    .group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .group-label { font-size: 13.5px; font-weight: 750; letter-spacing: .01em; }
+    .group-note { font-size: 12px; color: var(--muted); }
+    .group-head .group-label { margin-bottom: 0; }
+    .param-group > .group-label { margin-bottom: 10px; }
+
+    .seg-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .seg { position: relative; display: block; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .seg input {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .seg-inner {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 58px;
+      padding: 9px 13px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--card-2);
+      transition: border-color .15s, background .15s, box-shadow .15s;
+    }
+    .seg-inner .t { font-size: 14px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+    .seg-inner small { font-size: 11.5px; font-weight: 500; color: var(--muted); }
+    .seg input:checked + .seg-inner {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+    .seg input:focus-visible + .seg-inner { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .field label, .field-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-2);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .field-hint { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 46px;
+      padding: 0 12px;
+      border-radius: 13px;
+      border: 1.5px solid var(--border);
+      background: var(--card-2);
+      transition: border-color .15s, box-shadow .15s, opacity .15s;
+    }
+    .input-wrap:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-ring);
+      background: var(--card);
+    }
+    .input-wrap.disabled { opacity: .5; }
+    .input-wrap input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 16px;                /* ≥16px 防止 iOS 聚焦自动放大 */
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .input-wrap input::-webkit-outer-spin-button,
+    .input-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .input-wrap input:disabled { cursor: not-allowed; }
+    .input-wrap .unit { flex: none; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    .input-wrap.sm { min-height: 44px; padding: 0 10px; border-radius: 12px; max-width: 126px; flex: none; }
+    .input-wrap.sm input { text-align: right; }
+
+    .limit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .check {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 44px;
+      font-size: 13.5px;
+      font-weight: 650;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+    .param-group .hint-line { margin-top: 6px; }
+
+    .mini-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: .02em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-line);
+    }
+
+    .pause-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 52px;
+      padding: 4px 0;
+    }
+    .pause-row + .pause-row { border-top: 1px dashed var(--border); }
+    .pause-name {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      font-size: 13.5px;
+      font-weight: 650;
+      line-height: 1.35;
+      cursor: pointer;
+    }
+    .pause-name small { font-size: 11.5px; font-weight: 500; color: var(--muted); }
+
+    .switch {
+      position: relative;
+      flex: none;
+      width: 52px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .switch input {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%; height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .switch .track {
+      position: relative;
+      width: 46px; height: 28px;
+      border-radius: 999px;
+      background: var(--track);
+      transition: background .18s ease;
+    }
+    .switch .track::after {
+      content: "";
+      position: absolute;
+      left: 3px; top: 3px;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+      transition: transform .18s ease;
+    }
+    .switch input:checked + .track { background: var(--accent); }
+    .switch input:checked + .track::after { transform: translateX(18px); }
+    .switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* ============================================================
+     * 7. 实时计算卡片
+     * ============================================================ */
+    .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .stat {
+      min-width: 0;
+      padding: 9px 12px;
+      border-radius: 13px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+    .stat .k { font-size: 11.5px; color: var(--muted); letter-spacing: .01em; }
+    .stat .v {
+      margin-top: 1px;
+      font-size: 15.5px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .total-box {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin-top: 11px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1.5px solid var(--accent-line);
+      background:
+        linear-gradient(135deg, var(--accent-soft), transparent 68%),
+        var(--card-2);
+    }
+    .total-label { font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+    .big-num {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 2px;
+      line-height: 1;
+    }
+    #totalNum {
+      font-size: clamp(42px, 7vw, 56px);
+      font-weight: 850;
+      letter-spacing: -.035em;
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: transparent;
+    }
+    .big-unit { font-size: 15px; font-weight: 700; color: var(--muted); }
+    .total-sub {
+      padding-bottom: 4px;
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.5;
+    }
+    .formula {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 1px dashed var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 11.5px;
+      line-height: 1.65;
+      color: var(--muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .notes { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .note {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--text-2);
+      border: 1px solid transparent;
+    }
+    .note .ic {
+      flex: none;
+      width: 17px; height: 17px;
+      margin-top: 1px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .note-warn { background: var(--warn-soft); border-color: var(--warn-line); }
+    .note-warn .ic { color: var(--warn); background: rgba(245, 158, 11, .18); }
+    .note-info { background: var(--info-soft); border-color: var(--info-line); }
+    .note-info .ic { color: var(--info); background: rgba(59, 130, 246, .16); }
+
+    /* ============================================================
+     * 8. 生成操作卡片（桌面卡片 / 移动吸底）
+     * ============================================================ */
+    .action-card { display: flex; flex-direction: column; gap: 10px; }
+    .action-title { margin: 0; font-size: 15.5px; font-weight: 750; letter-spacing: .01em; }
+    .action-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 20px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .status-text { flex: 1; min-width: 0; }
+    .progress-pct { flex: none; font-size: 13px; font-weight: 750; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .spinner {
+      flex: none;
+      width: 15px; height: 15px;
+      border-radius: 50%;
+      border: 2px solid var(--accent-soft);
+      border-top-color: var(--accent);
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress {
+      position: relative;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress .bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width .25s ease;
+    }
+    .progress.indeterminate .bar {
+      width: 38%;
+      transition: none;
+      animation: indet 1.3s ease-in-out infinite;
+    }
+    @keyframes indet {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(280%); }
+    }
+    .error-box {
+      padding: 10px 12px;
+      border-radius: 13px;
+      border: 1px solid var(--err-line);
+      background: var(--err-soft);
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--text-2);
+    }
+    .error-box p { margin: 0; }
+    .error-actions { margin-top: 8px; display: flex; gap: 8px; }
+    .action-row { display: flex; gap: 10px; }
+    .action-note { margin: 0; font-size: 11.5px; color: var(--muted); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 0 18px;
+      border-radius: 13px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--card);
+      color: var(--text);
+      font-size: 14.5px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      transition: transform .1s ease, box-shadow .15s ease, background .15s ease, border-color .15s ease, opacity .15s ease;
+    }
+    .btn:hover { background: var(--card-2); border-color: var(--accent-line); }
+    .btn:active { transform: scale(.985); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-primary {
+      color: var(--btn-primary-text);
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 12px 24px -12px var(--accent);
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; filter: brightness(1.06); }
+    .btn-primary:disabled { filter: grayscale(.35); }
+    .btn-danger-ghost { color: var(--err); border-color: var(--err-line); background: var(--err-soft); }
+    .btn-danger-ghost:hover { background: var(--err-soft); border-color: var(--err); }
+    .btn.sm { min-height: 44px; padding: 0 14px; font-size: 13px; border-radius: 11px; }
+    .btn-gen { flex: 1; min-height: 52px; font-size: 16.5px; letter-spacing: .01em; }
+    #cancelBtn { flex: none; min-width: 88px; }
+
+    @media (max-width: 1023.98px) {
+      /* 移动端：生成按钮固定在底部，并预留安全区 */
+      .action-card {
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        z-index: 70;
+        margin: 0;
+        gap: 8px;
+        padding:
+          11px max(14px, env(safe-area-inset-right))
+          calc(11px + env(safe-area-inset-bottom))
+          max(14px, env(safe-area-inset-left));
+        border-radius: 22px 22px 0 0;
+        border-left: 0;
+        border-right: 0;
+        border-bottom: 0;
+        background: var(--bar-bg);
+        -webkit-backdrop-filter: blur(18px) saturate(1.5);
+        backdrop-filter: blur(18px) saturate(1.5);
+        box-shadow: 0 -12px 36px -18px rgba(8, 10, 24, .38);
+      }
+      .action-title, .action-note { display: none; }
+      .action-card[data-phase="idle"] .action-status { display: none; }
+      .action-card[data-phase="done"] .progress,
+      .action-card[data-phase="done"] .progress-pct { display: none; }
+      .action-card .progress { height: 6px; }
+      .btn-gen { min-height: 50px; font-size: 16px; }
+    }
+
+    /* ============================================================
+     * 9. 结果卡片
+     * ============================================================ */
+    .pill-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ok);
+      background: var(--ok-soft);
+      border: 1px solid var(--ok-line);
+      font-variant-numeric: tabular-nums;
+    }
+    .result-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 132px;
+      padding: 18px;
+      border-radius: 14px;
+      border: 1.5px dashed var(--border-strong);
+      background: var(--card-2);
+      text-align: center;
+    }
+    .result-empty-ic {
+      width: 46px; height: 46px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .result-empty p { margin: 0; max-width: 300px; font-size: 12.5px; color: var(--muted); }
+
+    .video-wrap {
+      border-radius: 14px;
+      overflow: hidden;
+      background: #000;
+      display: flex;
+      justify-content: center;
+      border: 1px solid var(--border);
+    }
+    #resultVideo {
+      display: block;
+      width: auto;
+      max-width: 100%;
+      max-height: min(56vh, 440px);
+      background: #000;
+    }
+    .result-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .result-actions .btn { flex: 1; min-width: 130px; }
+    .file-line {
+      margin: 10px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .result-body .hint-line { margin-top: 8px; }
+
+    /* ============================================================
+     * 10. 页脚 / 拖拽遮罩 / Toast
+     * ============================================================ */
+    .footer {
+      margin-top: 18px;
+      padding: 0 4px;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+    .footer p { margin: 2px 0; }
+
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(79, 70, 229, .14);
+      -webkit-backdrop-filter: blur(5px);
+      backdrop-filter: blur(5px);
+      pointer-events: none;
+    }
+    .drop-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 28px 40px;
+      border-radius: 22px;
+      border: 2px dashed var(--accent);
+      background: var(--card);
+      color: var(--accent);
+      font-size: 16px;
+      font-weight: 750;
+      box-shadow: var(--shadow);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(28px + env(safe-area-inset-bottom));
+      z-index: 200;
+      width: max-content;
+      max-width: min(92vw, 480px);
+      padding: 11px 18px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.5;
+      text-align: center;
+      color: var(--toast-text);
+      background: var(--toast-bg);
+      box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .5);
+      opacity: 0;
+      transform: translate(-50%, 12px);
+      transition: opacity .2s ease, transform .2s ease;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    @media (max-width: 1023.98px) {
+      .toast { bottom: calc(var(--action-h, 96px) + env(safe-area-inset-bottom) + 14px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+    @media (max-width: 420px) {
+      .grid-2 { gap: 9px; }
+      .card { padding: 14px; }
+      .calc-grid { gap: 8px; }
+      .stat { padding: 8px 10px; }
+      .privacy-badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="compat-banner" id="compatBanner" role="alert" hidden></div>
+
+  <!-- ================= 顶部栏 ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6.5" y="2.5" width="11" height="19" rx="3"/>
+          <path d="M12 7.2v7.2"/>
+          <path d="m9.3 12 2.7 2.7L14.7 12"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>长图滚动视频生成器</h1>
+        <p>导入长图 · 实时计算时长 · 浏览器本地导出 MP4</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="privacy-badge" title="图片只在本地浏览器中处理，不会上传到任何服务器">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 9.5 4.1-1.2 7-5.1 7-9.5V6l-7-3Z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+        本地处理 · 图片不上传
+      </span>
+      <div class="engine-pill" id="enginePill" data-state="idle" role="status">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="engineText">FFmpeg 引擎：未加载</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ================= 左列：预览 + 结果 ================= -->
+    <div class="col col-left">
+      <!-- 预览卡片 -->
+      <section class="card preview-card" aria-labelledby="previewTitle">
+        <div class="card-head">
+          <div>
+            <h2 id="previewTitle">图片预览</h2>
+            <p class="sub" id="previewSub">支持 PNG / JPG / WEBP 等常见图片格式</p>
+          </div>
+          <div class="zoom-tools" id="zoomTools" hidden>
+            <button type="button" class="icon-btn" id="zoomOutBtn" aria-label="缩小" title="缩小">−</button>
+            <span class="zoom-label" id="zoomLabel">100%</span>
+            <button type="button" class="icon-btn" id="zoomInBtn" aria-label="放大" title="放大">＋</button>
+            <button type="button" class="ghost-btn" id="fitBtn" title="适应窗口，双击预览也可恢复">适应</button>
+            <button type="button" class="ghost-btn" id="replaceBtn" title="更换图片">更换</button>
+          </div>
+        </div>
+
+        <div class="viewport" id="viewport" aria-label="图片预览区域">
+          <div class="empty" id="emptyState">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V5"/>
+                <path d="m7.5 9.5 4.5-4.5 4.5 4.5"/>
+                <path d="M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15"/>
+              </svg>
+            </div>
+            <h3>导入一张长图</h3>
+            <p id="emptyDesc">点击选择图片，也可以把图片拖到这里，或直接粘贴（Ctrl / ⌘ + V）</p>
+            <button type="button" class="btn btn-primary" id="pickBtn">选择图片</button>
+            <p class="empty-tip" id="emptyTip">支持 PNG / JPG / WEBP 等；HEIC / AVIF 需先转为 JPG / PNG</p>
+          </div>
+          <img id="previewImg" alt="待处理的长图预览" hidden draggable="false">
+          <div class="crop-frame" id="cropFrame" hidden aria-hidden="true"><span class="crop-tag">视频画面</span></div>
+        </div>
+
+        <div class="preview-foot">
+          <div class="meta-chips" id="metaChips" hidden>
+            <span class="chip">原图 <b id="chipDims">—</b></span>
+            <span class="chip">大小 <b id="chipSize">—</b></span>
+            <span class="chip">输出 <b id="chipOut">—</b></span>
+          </div>
+          <div class="scrub" id="scrubRow" hidden>
+            <button type="button" class="play-btn" id="playBtn" aria-label="播放取景预览" title="播放取景预览">
+              <svg class="ic-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                <path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10-6.4a.6.6 0 0 0 0-1l-10-6.4A.6.6 0 0 0 8 5.6Z"/>
+              </svg>
+              <svg class="ic-pause" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                <rect x="6.5" y="5" width="4" height="14" rx="1.2"/>
+                <rect x="13.5" y="5" width="4" height="14" rx="1.2"/>
+              </svg>
+            </button>
+            <input type="range" id="scrubRange" min="0" max="0" value="0" step="1" aria-label="取景位置（滚动偏移）">
+            <span class="scrub-pos" id="scrubPos">0 / 0 px</span>
+          </div>
+          <p class="hint-line" id="previewHint">单指 / 拖拽平移，双指 / Ctrl + 滚轮缩放</p>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" class="sr-only" tabindex="-1" aria-hidden="true">
+      </section>
+
+      <!-- 结果卡片 -->
+      <section class="card result-card" id="resultCard" aria-labelledby="resultTitle">
+        <div class="card-head">
+          <h2 id="resultTitle">生成结果</h2>
+          <span class="pill-ok" id="resultMeta" hidden></span>
+        </div>
+        <div class="result-empty" id="resultEmpty">
+          <div class="result-empty-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4.5" width="18" height="15" rx="3"/>
+              <path d="M8 4.5v15M16 4.5v15M3 9.5h5M3 14.5h5M16 9.5h5M16 14.5h5"/>
+            </svg>
+          </div>
+          <p>还没有生成视频。导入图片、设置参数后点击「生成视频」，结果会显示在这里，可直接播放和下载。</p>
+        </div>
+        <div class="result-body" id="resultBody" hidden>
+          <div class="video-wrap">
+            <video id="resultVideo" controls playsinline webkit-playsinline preload="metadata" aria-label="生成结果预览"></video>
+          </div>
+          <div class="result-actions" id="resultActions">
+            <a class="btn btn-primary" id="downloadLink" href="#" download>下载 MP4</a>
+            <button type="button" class="btn" id="shareBtn" hidden>分享视频</button>
+          </div>
+          <p class="hint-line" id="downloadHint" hidden></p>
+          <p class="file-line" id="resultFileLine"></p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= 右列：参数 + 计算 + 操作 ================= -->
+    <div class="col col-right">
+      <!-- 参数卡片 -->
+      <section class="card params-card" id="paramsCard" aria-labelledby="paramsTitle">
+        <div class="card-head">
+          <h2 id="paramsTitle">参数配置</h2>
+          <span class="sub">修改后实时重算</span>
+        </div>
+
+        <!-- 滚动方向 -->
+        <div class="param-group">
+          <div class="group-label">滚动方向</div>
+          <div class="seg-group" role="radiogroup" aria-label="滚动方向">
+            <label class="seg">
+              <input type="radio" name="mode" value="vertical" checked>
+              <span class="seg-inner"><span class="t">从上到下 <small>垂直滚动</small></span></span>
+            </label>
+            <label class="seg">
+              <input type="radio" name="mode" value="horizontal">
+              <span class="seg-inner"><span class="t">从左到右 <small>水平滚动</small></span></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 视频尺寸 -->
+        <div class="param-group">
+          <div class="group-head">
+            <div class="group-label">视频尺寸</div>
+            <div class="group-note" id="sizeNote">默认：宽 = 图片宽，高 = 1920</div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="widthInput">视频宽度</label>
+              <div class="input-wrap">
+                <input id="widthInput" type="number" inputmode="numeric" min="2" max="8192" step="2" placeholder="宽度" autocomplete="off">
+                <span class="unit">px</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="heightInput">视频高度</label>
+              <div class="input-wrap">
+                <input id="heightInput" type="number" inputmode="numeric" min="2" max="8192" step="2" placeholder="高度" autocomplete="off">
+                <span class="unit">px</span>
+              </div>
+            </div>
+          </div>
+          <div class="limit-row">
+            <label class="check" for="limitToggle">
+              <input type="checkbox" id="limitToggle" checked>
+              <span id="limitLabel">限制最大宽度</span>
+            </label>
+            <div class="input-wrap sm" id="limitInputWrap">
+              <input id="limitInput" type="number" inputmode="numeric" min="120" max="4096" step="2" value="1080" autocomplete="off">
+              <span class="unit">px</span>
+            </div>
+          </div>
+          <p class="hint-line" id="limitHint"></p>
+        </div>
+
+        <!-- 滚动节奏 -->
+        <div class="param-group">
+          <div class="group-head">
+            <div class="group-label">滚动节奏</div>
+            <span class="mini-badge">实时计算</span>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="fpsInput">滚动帧率</label>
+              <div class="input-wrap">
+                <input id="fpsInput" type="number" inputmode="numeric" min="1" max="60" step="1" value="30" autocomplete="off">
+                <span class="unit">fps</span>
+              </div>
+              <span class="field-hint">每秒播放帧数，1 ~ 60，默认 30</span>
+            </div>
+            <div class="field">
+              <label for="stepInput">每帧滚动像素 <span class="mini-badge">高级</span></label>
+              <div class="input-wrap">
+                <input id="stepInput" type="number" inputmode="numeric" min="1" max="1000" step="1" value="1" autocomplete="off">
+                <span class="unit">px/帧</span>
+              </div>
+              <span class="field-hint">越大滚动越快、视频越短，默认 1</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 首尾停顿 -->
+        <div class="param-group">
+          <div class="group-label">首尾停顿</div>
+          <div class="pause-row">
+            <label class="switch" title="开启 / 关闭首帧停顿">
+              <input type="checkbox" id="headToggle" aria-label="开启或关闭首帧停顿">
+              <span class="track"></span>
+            </label>
+            <label class="pause-name" for="headMsInput">首帧停顿<small>视频开头停留首帧画面</small></label>
+            <div class="input-wrap sm" id="headInputWrap">
+              <input id="headMsInput" type="number" inputmode="numeric" min="0" max="600000" step="50" value="500" disabled autocomplete="off">
+              <span class="unit">ms</span>
+            </div>
+          </div>
+          <div class="pause-row">
+            <label class="switch" title="开启 / 关闭尾帧停顿">
+              <input type="checkbox" id="tailToggle" aria-label="开启或关闭尾帧停顿">
+              <span class="track"></span>
+            </label>
+            <label class="pause-name" for="tailMsInput">尾帧停顿<small>视频结尾停留尾帧画面</small></label>
+            <div class="input-wrap sm" id="tailInputWrap">
+              <input id="tailMsInput" type="number" inputmode="numeric" min="0" max="600000" step="50" value="500" disabled autocomplete="off">
+              <span class="unit">ms</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 实时计算卡片 -->
+      <section class="card calc-card" aria-labelledby="calcTitle" aria-live="polite">
+        <div class="card-head">
+          <h2 id="calcTitle">实时计算</h2>
+          <span class="sub">参数变化时自动更新</span>
+        </div>
+        <div class="calc-grid">
+          <div class="stat"><div class="k">滚动距离 D</div><div class="v" id="statD">—</div></div>
+          <div class="stat"><div class="k">滚动帧数 N</div><div class="v" id="statN">—</div></div>
+          <div class="stat"><div class="k">滚动时长</div><div class="v" id="statScroll">—</div></div>
+          <div class="stat"><div class="k">输出尺寸</div><div class="v" id="statOut">—</div></div>
+          <div class="stat"><div class="k">首帧停顿</div><div class="v" id="statHead">—</div></div>
+          <div class="stat"><div class="k">尾帧停顿</div><div class="v" id="statTail">—</div></div>
+        </div>
+        <div class="total-box">
+          <div class="total-main">
+            <div class="total-label">总时长</div>
+            <div class="big-num"><span id="totalNum">—</span><span class="big-unit">秒</span></div>
+          </div>
+          <div class="total-sub" id="totalSub">导入图片后显示计算结果</div>
+        </div>
+        <div class="formula" id="formulaLine" hidden></div>
+        <ul class="notes" id="notesList" hidden></ul>
+      </section>
+
+      <!-- 生成操作卡片（移动端固定吸底） -->
+      <section class="card action-card" id="actionCard" data-phase="idle" aria-label="生成视频">
+        <h2 class="action-title">生成视频</h2>
+        <div class="action-status">
+          <span class="spinner" id="statusSpinner" hidden aria-hidden="true"></span>
+          <span class="status-text" id="statusText" role="status">导入图片后即可生成</span>
+          <span class="progress-pct" id="progressPct" hidden></span>
+        </div>
+        <div class="progress" id="progressWrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+          <div class="bar" id="progressBar"></div>
+        </div>
+        <div class="error-box" id="errorBox" hidden>
+          <p id="errorText"></p>
+          <div class="error-actions">
+            <button type="button" class="btn sm" id="retryBtn">重试</button>
+          </div>
+        </div>
+        <div class="action-row">
+          <button type="button" class="btn btn-primary btn-gen" id="generateBtn" disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/>
+            </svg>
+            <span id="generateLabel">生成视频</span>
+          </button>
+          <button type="button" class="btn btn-danger-ghost" id="cancelBtn" hidden>取消</button>
+        </div>
+        <p class="action-note" id="actionNote">快捷键：Enter 生成 · Esc 取消（桌面端）</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>全部处理都在你的浏览器本地完成（FFmpeg.wasm 单线程内核 + Canvas），图片不会上传到任何服务器；生成期间请保持页面在前台（移动端会自动请求屏幕常亮）。</p>
+    <p>首次生成需联网下载约 30 MB 的 FFmpeg 引擎（约 10~30 秒）；建议通过本地 HTTP 服务打开本页面。支持桌面 Chrome / Edge / Firefox / Safari，Android Chrome，iOS Safari 15+ 与 HarmonyOS 浏览器。</p>
+  </footer>
+</div>
+
+<!-- 拖拽遮罩 -->
+<div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true">
+  <div class="drop-box">
+    <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 16V5"/>
+      <path d="m7.5 9.5 4.5-4.5 4.5 4.5"/>
+      <path d="M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15"/>
+    </svg>
+    松开即可导入图片
+  </div>
+</div>
+
+<!-- 轻提示 -->
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module">
+/* ==========================================================================================
+ * 长图滚动视频生成器 · 主逻辑
+ * ========================================================================================== */
+
+/* ============================================================
+ * 0. 工具函数与平台识别
+ * ============================================================ */
+const DEBUG = false;                 // 改为 true 可在控制台查看 ffmpeg 日志与完整命令
+window.__LPV_DEBUG = DEBUG;
+
+const $ = (id) => document.getElementById(id);
+
+/** 四舍五入到整数并加千分位：1201 -> "1,201" */
+const fmtInt = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** 数值转字符串（最多 4 位小数，避免科学计数法） */
+const fmtNum = (n) => String(Math.round(Number(n) * 10000) / 10000);
+
+/** 秒 -> "mm:ss.s" */
+function fmtClock(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(s / 60);
+  const r = s - m * 60;
+  return `${String(m).padStart(2, '0')}:${r.toFixed(1).padStart(4, '0')}`;
+}
+
+/** 字节 -> 可读体积 */
+function formatBytes(bytes) {
+  if (!(bytes >= 0)) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+/** 读取整数并限制在 [min, max]，空值 / 非法值回退到 fallback */
+function clampInt(value, min, max, fallback) {
+  if (value === '' || value === null || value === undefined) return fallback;
+  const n = Number(value);
+  if (!isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+/** 向下取偶数（yuv420p 要求宽高为偶数） */
+function evenFloor(n) {
+  return Math.max(2, Math.floor(n / 2) * 2);
+}
+/** 取最接近的偶数 */
+function evenRound(n) {
+  return Math.max(2, Math.round(n / 2) * 2);
+}
+
+// ---- 平台 / 设备识别（只用于调整默认参数、提示文案与下载兼容分支，不改变核心流程）----
+const UA = navigator.userAgent || '';
+const platform = {
+  isIOS: /iP(hone|ad|od)/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  isAndroid: /Android/i.test(UA),
+  isHarmony: /HarmonyOS|OpenHarmony/i.test(UA),       // ArkWeb 走通用 Chromium 分支，仅作日志标记
+  isWeChat: /MicroMessenger/i.test(UA),
+  isQQApp: /\bQQ\//i.test(UA) && !/MQQBrowser/i.test(UA),
+};
+platform.inApp = platform.isWeChat || platform.isQQApp;
+
+// 触屏设备判断：仅用于收紧默认分辨率（桌面 1080 / 触屏 720）与移动端代理画布上限
+const isTouch = window.matchMedia('(pointer: coarse)').matches;
+const DEFAULT_LIMIT = isTouch ? 720 : 1080;
+
+// 在 <html> 上打一个平台标记，便于调试与日志
+document.documentElement.dataset.platform = platform.isHarmony
+  ? 'harmony' : platform.isIOS ? 'ios' : platform.isAndroid ? 'android' : 'desktop';
+console.info(`[LongPicToVideo] 运行环境：${document.documentElement.dataset.platform}${isTouch ? ' · 触屏(pointer: coarse)' : ' · 桌面指针'}`);
+
+/* ============================================================
+ * 全局状态
+ * ============================================================ */
+const state = {
+  img: null,             // { el, url, file, name, width, height, size }
+  sizes: null,           // 各方向下记住的宽高：{ vertical:{w,h}, horizontal:{w,h} }
+  mode: 'vertical',
+  pos: 0,                // 取景框当前位置（布局坐标系，0 ~ D）
+  plan: null,            // 最近一次计算结果（computePlan 返回值）
+  generating: false,
+  cancelled: false,
+  activeTotal: 0,        // 当前生成任务的总时长（秒），用于进度换算
+  phase: 'idle',         // idle | prepare | engine | encoding | finalize | done | error
+  playing: false,
+  rafId: 0,
+  resultUrl: null,
+  resultBlob: null,
+  resultFile: null,
+  hasResult: false,
+  wasmOk: true,
+  lastPct: -1,
+};
+
+/* ============================================================
+ * 1. 核心公式：computePlan()
+ * ------------------------------------------------------------
+ * 垂直模式： D = max(0, 图片高 - 视频高)
+ * 水平模式： D = max(0, 图片宽 - 视频宽)
+ * N = (D === 0) ? 1 : Math.ceil(D / 每帧滚动像素)
+ * T_scroll = N / fps
+ * T_head = 首帧停顿开启 ? 首帧毫秒 / 1000 : 0
+ * T_tail = 尾帧停顿开启 ? 尾帧毫秒 / 1000 : 0
+ * T_total = T_head + T_scroll + T_tail
+ *
+ * 尺寸在「布局坐标系」里计算：先把整张图片按输出宽度（垂直）/ 高度（水平）
+ * 等比缩放，得到 ew × eh，再从中裁剪 vw × vh 的窗口滑动。
+ * 这样「限制最大宽度/高度」只是等比缩小整张图，不会裁掉图片内容。
+ * ============================================================ */
+function computePlan(params, img) {
+  const notes = [];
+  if (!img) return { valid: false, notes, reason: 'no-image' };
+  const imgW = img.width, imgH = img.height;
+  if (imgW < 2 || imgH < 2) {
+    return { valid: false, notes: [{ type: 'warn', text: '图片尺寸过小（至少 2 × 2 px），无法生成视频' }], reason: 'too-small' };
+  }
+
+  const vertical = params.mode === 'vertical';
+  const fps = clampInt(params.fps, 1, 60, 30);
+  const step = clampInt(params.step, 1, 1000, 1);
+  const headMs = params.headOn ? clampInt(params.headMs, 0, 600000, 500) : 0;
+  const tailMs = params.tailOn ? clampInt(params.tailMs, 0, 600000, 500) : 0;
+  const limitMax = clampInt(params.limitMax, 120, 4096, DEFAULT_LIMIT);
+  const defaultW = vertical ? imgW : 1920;
+  const defaultH = vertical ? 1920 : imgH;
+  let reqW = clampInt(params.w, 2, 8192, defaultW);
+  let reqH = clampInt(params.h, 2, 8192, defaultH);
+  const limitName = vertical ? '最大宽度' : '最大高度';
+
+  let vw, vh, ew, eh, D;
+
+  if (vertical) {
+    // ① 应用「限制最大宽度」，再校验不能超过图片宽度
+    const askedW = reqW;
+    if (params.limitEnabled && reqW > limitMax) {
+      reqW = limitMax;
+      notes.push({ type: 'info', text: `已按「${limitName}」把视频宽度限制为 ${limitMax}px（输入 ${askedW}px）` });
+    }
+    if (reqW > imgW) {
+      notes.push({ type: 'warn', text: `视频宽度 ${reqW}px 超过图片宽度 ${imgW}px，已自动修正为 ${imgW}px` });
+      reqW = imgW;
+    }
+    vw = evenFloor(reqW);
+    // ② 整张图片按输出宽度等比缩放，得到布局尺寸 ew × eh
+    const scale = vw / imgW;
+    ew = vw;
+    eh = evenRound(imgH * scale);
+    // ③ 视频高度不能超过缩放后的图片高度，否则提示并自动修正
+    if (reqH > eh) {
+      notes.push({ type: 'warn', text: `视频高度 ${reqH}px 超过图片高度 ${eh}px，已自动修正为 ${evenFloor(eh)}px` });
+      reqH = eh;
+    }
+    vh = evenFloor(Math.min(reqH, eh));
+    D = Math.max(0, eh - vh);
+  } else {
+    // ① 应用「限制最大高度」，再校验不能超过图片高度
+    const askedH = reqH;
+    if (params.limitEnabled && reqH > limitMax) {
+      reqH = limitMax;
+      notes.push({ type: 'info', text: `已按「${limitName}」把视频高度限制为 ${limitMax}px（输入 ${askedH}px）` });
+    }
+    if (reqH > imgH) {
+      notes.push({ type: 'warn', text: `视频高度 ${reqH}px 超过图片高度 ${imgH}px，已自动修正为 ${imgH}px` });
+      reqH = imgH;
+    }
+    vh = evenFloor(reqH);
+    const scale = vh / imgH;
+    ew = evenRound(imgW * scale);
+    eh = vh;
+    // ③ 视频宽度不能超过缩放后的图片宽度
+    if (reqW > ew) {
+      notes.push({ type: 'warn', text: `视频宽度 ${reqW}px 超过图片宽度 ${ew}px，已自动修正为 ${evenFloor(ew)}px` });
+      reqW = ew;
+    }
+    vw = evenFloor(Math.min(reqW, ew));
+    D = Math.max(0, ew - vw);
+  }
+
+  // ④ 代理画布上限（Canvas 预缩放目标尺寸）
+  //    移动端：最长边 ≤ 2048px，防止 wasm / 浏览器画布 OOM；
+  //    桌面端：限制画布面积，避免超出 Safari 等浏览器的 Canvas 尺寸上限。
+  //    若画布被缩小，FFmpeg 滤镜里会先 scale 回 ew × eh，保证裁剪坐标与输出尺寸不变。
+  const maxSide = isTouch ? 2048 : 8192;
+  const maxArea = isTouch ? 4_000_000 : 16_000_000;
+  let k = 1;
+  if (Math.max(ew, eh) > maxSide) k = Math.min(k, maxSide / Math.max(ew, eh));
+  if (ew * eh * k * k > maxArea) k = Math.min(k, Math.sqrt(maxArea / (ew * eh)));
+  let canvasW = ew, canvasH = eh;
+  const needsScale = k < 1 && (Math.round(ew * k) !== ew || Math.round(eh * k) !== eh);
+  if (needsScale) {
+    canvasW = Math.max(2, Math.round(ew * k));
+    canvasH = Math.max(2, Math.round(eh * k));
+    if (isTouch) {
+      notes.push({ type: 'info', text: `移动端已将图片处理分辨率限制为 ${canvasW}×${canvasH}（最长边 ≤ 2048px）以节省内存，输出尺寸保持不变` });
+    } else {
+      notes.push({ type: 'info', text: `图片过长，已使用 ${canvasW}×${canvasH} 的代理画布处理，输出尺寸保持不变` });
+    }
+  }
+
+  // ⑤ 时长公式
+  const N = D === 0 ? 1 : Math.ceil(D / step);
+  const tScroll = N / fps;
+  const tHead = headMs / 1000;
+  const tTail = tailMs / 1000;
+  let total = tHead + tScroll + tTail;
+  let forcedStatic = false;
+  if (D === 0 && tHead === 0 && tTail === 0) {
+    // 不滚动且首尾停顿都关闭：避免生成 0 秒视频，最小给 1 秒静止画面
+    total = Math.max(total, 1);
+    forcedStatic = true;
+    notes.push({ type: 'info', text: '滚动距离为 0 且未开启首尾停顿：避免 0 秒视频，将输出 1 秒静止画面' });
+  } else if (D === 0) {
+    notes.push({ type: 'info', text: '图片尺寸不超过视频窗口（D = 0）：画面静止，时长由首尾停顿决定' });
+  }
+  // 兜底：总时长至少 1 帧
+  total = Math.max(total, 1 / fps);
+  if (D > 0 && params.limitEnabled) {
+    notes.push({ type: 'info', text: `已开启「${limitName}」上限 ${limitMax}px；调大上限或提高「每帧滚动像素」可缩短生成时间` });
+  }
+
+  const layoutK = vertical ? ew / imgW : eh / imgH;   // 布局像素 / 原图像素
+  const frames = Math.max(1, Math.round(total * fps));
+
+  return {
+    valid: true, mode: params.mode, fps, step,
+    vw, vh, ew, eh, D, N,
+    tScroll, tHead, tTail, headMs, tailMs, total, forcedStatic, frames,
+    canvasW, canvasH, needsScale, layoutK,
+    notes,
+  };
+}
+
+/* ============================================================
+ * 2. DOM 引用
+ * ============================================================ */
+const dom = {
+  compatBanner: $('compatBanner'),
+  enginePill: $('enginePill'), engineText: $('engineText'),
+
+  previewSub: $('previewSub'), zoomTools: $('zoomTools'), zoomOutBtn: $('zoomOutBtn'), zoomLabel: $('zoomLabel'),
+  zoomInBtn: $('zoomInBtn'), fitBtn: $('fitBtn'), replaceBtn: $('replaceBtn'),
+  viewport: $('viewport'), emptyState: $('emptyState'), pickBtn: $('pickBtn'), previewImg: $('previewImg'),
+  cropFrame: $('cropFrame'), metaChips: $('metaChips'), chipDims: $('chipDims'), chipSize: $('chipSize'), chipOut: $('chipOut'),
+  scrubRow: $('scrubRow'), playBtn: $('playBtn'), scrubRange: $('scrubRange'), scrubPos: $('scrubPos'),
+  previewHint: $('previewHint'), fileInput: $('fileInput'),
+
+  resultCard: $('resultCard'), resultMeta: $('resultMeta'), resultEmpty: $('resultEmpty'), resultBody: $('resultBody'),
+  resultVideo: $('resultVideo'), resultActions: $('resultActions'), downloadLink: $('downloadLink'),
+  shareBtn: $('shareBtn'), downloadHint: $('downloadHint'), resultFileLine: $('resultFileLine'),
+
+  paramsCard: $('paramsCard'), widthInput: $('widthInput'), heightInput: $('heightInput'), sizeNote: $('sizeNote'),
+  limitToggle: $('limitToggle'), limitLabel: $('limitLabel'), limitInputWrap: $('limitInputWrap'), limitInput: $('limitInput'),
+  limitHint: $('limitHint'), fpsInput: $('fpsInput'), stepInput: $('stepInput'),
+  headToggle: $('headToggle'), headMsInput: $('headMsInput'), headInputWrap: $('headInputWrap'),
+  tailToggle: $('tailToggle'), tailMsInput: $('tailMsInput'), tailInputWrap: $('tailInputWrap'),
+
+  statD: $('statD'), statN: $('statN'), statScroll: $('statScroll'), statOut: $('statOut'), statHead: $('statHead'), statTail: $('statTail'),
+  totalNum: $('totalNum'), totalSub: $('totalSub'), formulaLine: $('formulaLine'), notesList: $('notesList'),
+
+  actionCard: $('actionCard'), statusSpinner: $('statusSpinner'), statusText: $('statusText'), progressPct: $('progressPct'),
+  progressWrap: $('progressWrap'), progressBar: $('progressBar'), errorBox: $('errorBox'), errorText: $('errorText'),
+  retryBtn: $('retryBtn'), generateBtn: $('generateBtn'), generateLabel: $('generateLabel'), cancelBtn: $('cancelBtn'),
+
+  dropOverlay: $('dropOverlay'), toast: $('toast'),
+};
+
+/* ============================================================
+ * 3. 轻提示 Toast
+ * ============================================================ */
+let toastTimer = 0;
+function toast(msg, ms = 2400) {
+  dom.toast.textContent = msg;
+  dom.toast.hidden = false;
+  requestAnimationFrame(() => dom.toast.classList.add('show'));
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    dom.toast.classList.remove('show');
+    setTimeout(() => { if (!dom.toast.classList.contains('show')) dom.toast.hidden = true; }, 240);
+  }, ms);
+}
+
+/* ============================================================
+ * 4. 长图预览：平移 / 缩放 / 取景框
+ * ------------------------------------------------------------
+ * 统一使用 Pointer Events：鼠标拖拽与单指滑动是同一套逻辑；
+ * 两指按下时切换为捏合缩放（以两指中点为锚点，同时跟随中点平移）。
+ * ============================================================ */
+const view = { scale: 1, tx: 0, ty: 0, minScale: 0.1, maxScale: 8, autoFit: true };
+const pointers = new Map();       // pointerId -> {x, y}
+let pinchPrev = null;             // { dist, mid:{x,y} } 上一帧两指状态
+let gestureBaseScale = null;      // Safari 触控板手势
+
+function applyViewTransform() {
+  dom.previewImg.style.transform = `translate3d(${view.tx}px, ${view.ty}px, 0) scale(${view.scale})`;
+  dom.zoomLabel.textContent = `${Math.round(view.scale * 100)}%`;
+  updateFrameOverlay();
+}
+
+/** 限制平移范围：图片比视口小时居中，比视口大时不露出空白 */
+function clampView() {
+  const img = state.img;
+  if (!img) return;
+  const vpW = dom.viewport.clientWidth, vpH = dom.viewport.clientHeight;
+  const iw = img.width * view.scale, ih = img.height * view.scale;
+  if (iw <= vpW) view.tx = (vpW - iw) / 2;
+  else view.tx = Math.min(0, Math.max(vpW - iw, view.tx));
+  if (ih <= vpH) view.ty = (vpH - ih) / 2;
+  else view.ty = Math.min(0, Math.max(vpH - ih, view.ty));
+}
+
+/** 适应窗口：长方图按宽度适配（便于上下滑动），宽图按高度适配（便于左右滑动） */
+function fitView() {
+  const img = state.img;
+  if (!img) return;
+  const vpW = dom.viewport.clientWidth, vpH = dom.viewport.clientHeight;
+  if (!vpW || !vpH) return;
+  const fitByWidth = (img.width / img.height) <= (vpW / vpH);
+  const base = fitByWidth ? vpW / img.width : vpH / img.height;
+  view.minScale = base * 0.5;
+  view.maxScale = Math.max(base * 8, 3);
+  view.scale = base;
+  view.tx = 0;
+  view.ty = 0;
+  view.autoFit = true;
+  clampView();
+  applyViewTransform();
+}
+
+/** 以视口内某点为锚点缩放；panDx / panDy 为锚点自身的位移（捏合时跟随两指中点） */
+function zoomAt(anchor, factor, panDx = 0, panDy = 0) {
+  if (!state.img) return;
+  const next = Math.min(view.maxScale, Math.max(view.minScale, view.scale * factor));
+  const k = next / view.scale;
+  if (!isFinite(k) || k <= 0) return;
+  view.tx = anchor.x - (anchor.x - view.tx) * k + panDx;
+  view.ty = anchor.y - (anchor.y - view.ty) * k + panDy;
+  view.scale = next;
+  view.autoFit = false;
+  clampView();
+  applyViewTransform();
+}
+
+/** 在预览图上定位「视频取景框」：把布局坐标换算成原图坐标，再乘以当前预览缩放 */
+function updateFrameOverlay() {
+  const img = state.img, plan = state.plan;
+  if (!img || !plan || !plan.valid) {
+    dom.cropFrame.hidden = true;
+    return;
+  }
+  dom.cropFrame.hidden = false;
+  const k = plan.layoutK || 1;
+  const pos = Math.min(state.pos, plan.D);
+  const vertical = plan.mode === 'vertical';
+  const fx = vertical ? 0 : pos / k;    // 取景框左上角在原图中的像素坐标
+  const fy = vertical ? pos / k : 0;
+  const fw = plan.vw / k;               // 取景框在原图中的宽高
+  const fh = plan.vh / k;
+  const left = view.tx + fx * view.scale;
+  const top = view.ty + fy * view.scale;
+  dom.cropFrame.style.width = `${Math.max(2, fw * view.scale)}px`;
+  dom.cropFrame.style.height = `${Math.max(2, fh * view.scale)}px`;
+  dom.cropFrame.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+}
+
+/** 调整预览平移，让取景框居中显示（拖动滑块 / 播放取景预览时调用，不改变缩放） */
+function revealFrame() {
+  const img = state.img, plan = state.plan;
+  if (!img || !plan || !plan.valid) return;
+  const vpW = dom.viewport.clientWidth, vpH = dom.viewport.clientHeight;
+  const k = plan.layoutK || 1;
+  const pos = Math.min(state.pos, plan.D);
+  const fw = (plan.vw / k) * view.scale, fh = (plan.vh / k) * view.scale;
+  const off = (pos / k) * view.scale;
+  if (plan.mode === 'vertical') {
+    view.tx = (vpW - fw) / 2;
+    view.ty = vpH / 2 - (off + fh / 2);
+  } else {
+    view.ty = (vpH - fh) / 2;
+    view.tx = vpW / 2 - (off + fw / 2);
+  }
+  clampView();
+  dom.previewImg.style.transform = `translate3d(${view.tx}px, ${view.ty}px, 0) scale(${view.scale})`;
+  updateFrameOverlay();
+}
+
+// ---- 取景预览播放（按视频同样的速度移动取景框，纯 UI 预览）----
+function startPlay() {
+  const plan = state.plan;
+  if (!plan || !plan.valid || plan.D === 0 || state.playing) return;
+  state.playing = true;
+  dom.playBtn.classList.add('playing');
+  dom.playBtn.setAttribute('aria-label', '暂停取景预览');
+  if (state.pos >= plan.D) state.pos = 0;
+  let last = performance.now();
+  const tick = (now) => {
+    if (!state.playing) return;
+    const p = state.plan;
+    if (!p || !p.valid || p.D === 0) { stopPlay(); return; }
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    // 播放速度与成片一致：每帧滚动 step 像素，每秒 fps 帧
+    state.pos += p.step * p.fps * dt;
+    if (state.pos >= p.D) state.pos = 0;       // 循环预览
+    syncScrubUI();
+    revealFrame();
+    state.rafId = requestAnimationFrame(tick);
+  };
+  state.rafId = requestAnimationFrame(tick);
+}
+function stopPlay() {
+  if (!state.playing) return;
+  state.playing = false;
+  cancelAnimationFrame(state.rafId || 0);
+  dom.playBtn.classList.remove('playing');
+  dom.playBtn.setAttribute('aria-label', '播放取景预览');
+}
+
+// ---- Pointer Events：平移 + 捏合缩放 ----
+dom.viewport.addEventListener('pointerdown', (e) => {
+  if (!state.img) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  try { dom.viewport.setPointerCapture(e.pointerId); } catch (err) {}
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  dom.viewport.classList.add('dragging');
+  if (pointers.size >= 2) {
+    // 进入双指捏合：记录两指初始状态
+    stopPlay();
+    pinchPrev = pointsSnapshot();
+  }
+});
+
+dom.viewport.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
+  const cur = { x: e.clientX, y: e.clientY };
+  pointers.set(e.pointerId, cur);
+
+  if (pointers.size === 1) {
+    // 单指滑动 / 鼠标拖拽：平移预览（长图可以慢慢看）
+    view.tx += cur.x - prev.x;
+    view.ty += cur.y - prev.y;
+    view.autoFit = false;
+    clampView();
+    applyViewTransform();
+  } else if (pointers.size >= 2) {
+    // 双指捏合：缩放 + 跟随两指中点平移
+    const now = pointsSnapshot();
+    if (pinchPrev && now.dist > 0 && pinchPrev.dist > 0) {
+      const rect = dom.viewport.getBoundingClientRect();
+      const factor = now.dist / pinchPrev.dist;
+      const anchor = { x: pinchPrev.mid.x - rect.left, y: pinchPrev.mid.y - rect.top };
+      zoomAt(anchor, factor, now.mid.x - pinchPrev.mid.x, now.mid.y - pinchPrev.mid.y);
+    }
+    pinchPrev = now;
+  }
+});
+
+function pointsSnapshot() {
+  const pts = Array.from(pointers.values());
+  if (pts.length < 2) return null;
+  const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+  const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  return { dist, mid };
+}
+
+function endPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  pinchPrev = pointers.size >= 2 ? pointsSnapshot() : null;
+  try { if (dom.viewport.hasPointerCapture(e.pointerId)) dom.viewport.releasePointerCapture(e.pointerId); } catch (err) {}
+  if (pointers.size === 0) dom.viewport.classList.remove('dragging');
+}
+dom.viewport.addEventListener('pointerup', endPointer);
+dom.viewport.addEventListener('pointercancel', endPointer);
+dom.viewport.addEventListener('lostpointercapture', (e) => {
+  if (pointers.has(e.pointerId)) { pointers.delete(e.pointerId); pinchPrev = null; }
+  if (pointers.size === 0) dom.viewport.classList.remove('dragging');
+});
+
+// 鼠标滚轮：滚动查看长图；Ctrl / ⌘ + 滚轮缩放
+dom.viewport.addEventListener('wheel', (e) => {
+  if (!state.img) return;
+  const rect = dom.viewport.getBoundingClientRect();
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    const factor = Math.exp(-e.deltaY * 0.0022);
+    zoomAt({ x: e.clientX - rect.left, y: e.clientY - rect.top }, factor);
+    return;
+  }
+  const vpW = dom.viewport.clientWidth, vpH = dom.viewport.clientHeight;
+  const iw = state.img.width * view.scale, ih = state.img.height * view.scale;
+  // 只有当图片确实超出视口（可以滚动）时才拦截滚轮，否则把滚动交还页面
+  if (iw > vpW + 1 || ih > vpH + 1) {
+    e.preventDefault();
+    stopPlay();
+    if (ih <= vpH + 1 && iw > vpW + 1) {
+      // 水平长图：把纵向滚轮映射为水平平移
+      view.tx -= (e.deltaY + e.deltaX);
+    } else {
+      view.tx -= e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX;
+      view.ty -= e.deltaY;
+    }
+    view.autoFit = false;
+    clampView();
+    applyViewTransform();
+  }
+}, { passive: false });
+
+// Safari 触控板双指捏合（gesture 事件），阻止页面整体缩放
+dom.viewport.addEventListener('gesturestart', (e) => {
+  if (!state.img) return;
+  e.preventDefault();
+  gestureBaseScale = view.scale;
+});
+dom.viewport.addEventListener('gesturechange', (e) => {
+  if (!state.img || gestureBaseScale == null) return;
+  e.preventDefault();
+  const rect = dom.viewport.getBoundingClientRect();
+  const target = Math.min(view.maxScale, Math.max(view.minScale, gestureBaseScale * (e.scale || 1)));
+  zoomAt({ x: e.clientX - rect.left, y: e.clientY - rect.top }, target / view.scale);
+});
+dom.viewport.addEventListener('gestureend', () => { gestureBaseScale = null; });
+
+// 双击预览 -> 恢复「适应窗口」
+dom.viewport.addEventListener('dblclick', () => {
+  if (!state.img) return;
+  stopPlay();
+  fitView();
+});
+
+// 工具栏按钮
+dom.zoomInBtn.addEventListener('click', () => zoomAt({ x: dom.viewport.clientWidth / 2, y: dom.viewport.clientHeight / 2 }, 1.25));
+dom.zoomOutBtn.addEventListener('click', () => zoomAt({ x: dom.viewport.clientWidth / 2, y: dom.viewport.clientHeight / 2 }, 0.8));
+dom.fitBtn.addEventListener('click', () => { stopPlay(); fitView(); });
+
+// 取景预览：滑块 + 播放
+dom.playBtn.addEventListener('click', () => { state.playing ? stopPlay() : startPlay(); });
+dom.scrubRange.addEventListener('input', () => {
+  stopPlay();
+  const max = state.plan && state.plan.valid ? state.plan.D : 0;
+  state.pos = Math.min(max, Math.max(0, Number(dom.scrubRange.value) || 0));
+  syncScrubUI();
+  revealFrame();
+  updateFrameOverlay();
+});
+
+/** 同步取景滑块的 max / value / 禁用态与文案 */
+function syncScrubUI() {
+  const plan = state.plan;
+  if (!plan || !plan.valid) return;
+  if (plan.D === 0) stopPlay();
+  const pos = Math.min(Math.max(0, state.pos), plan.D);
+  dom.scrubRange.max = String(plan.D);
+  dom.scrubRange.value = String(Math.round(pos));
+  dom.scrubRange.disabled = plan.D === 0;
+  dom.playBtn.disabled = plan.D === 0;
+  dom.scrubPos.textContent = `${fmtInt(Math.round(pos))} / ${fmtInt(plan.D)} px`;
+}
+
+// 窗口尺寸 / 横竖屏切换：防抖 200ms 后重新适配
+let resizeTimer = 0;
+function handleViewportResize() {
+  if (!state.img) return;
+  if (view.autoFit) {
+    fitView();
+  } else {
+    clampView();
+    applyViewTransform();
+  }
+}
+function scheduleResizeAdapt() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(handleViewportResize, 200);
+}
+window.addEventListener('resize', scheduleResizeAdapt);
+window.addEventListener('orientationchange', scheduleResizeAdapt);
+
+/* ============================================================
+ * 5. 图片导入：点击 / 拖拽 / 粘贴
+ * ============================================================ */
+const IMG_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|avif|heics?|heif)$/i;
+const HEIC_EXT_RE = /\.(avif|heics?|heif)$/i;
+let loadToken = 0;              // 防止连续导入时旧图片的回调覆盖新图片
+
+function pickImageFile(fileList) {
+  if (!fileList) return null;
+  for (const f of Array.from(fileList)) {
+    if (!f) continue;
+    if ((f.type && f.type.startsWith('image/')) || IMG_EXT_RE.test(f.name || '')) return f;
+  }
+  return null;
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  const name = file.name || '粘贴的图片';
+  const looksImage = (file.type && file.type.startsWith('image/')) || IMG_EXT_RE.test(name);
+  if (!looksImage) {
+    toast('请选择图片文件（PNG / JPG / WEBP 等）');
+    return;
+  }
+  if (state.generating) cancelGeneration();
+
+  const token = ++loadToken;
+  const url = URL.createObjectURL(file);     // 用 createObjectURL 读取，避免 readAsDataURL 的大字符串内存开销
+  const probe = new Image();
+  probe.decoding = 'async';
+  try {
+    await new Promise((resolve, reject) => {
+      probe.onload = resolve;
+      probe.onerror = () => reject(new Error('decode-error'));
+      probe.src = url;
+    });
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    if (token === loadToken) {
+      const heicLike = HEIC_EXT_RE.test(name) || /heic|heif|avif/i.test(file.type || '');
+      toast(heicLike
+        ? '当前浏览器无法解码 HEIC / AVIF 图片，请先转换为 JPG 或 PNG 后重试'
+        : '图片解码失败：请确认文件完整，或换用 JPG / PNG 格式后重试', 5200);
+    }
+    return;
+  }
+  if (probe.decode) { try { await probe.decode(); } catch (err) {} }
+  if (token !== loadToken) { URL.revokeObjectURL(url); return; }
+
+  const width = probe.naturalWidth, height = probe.naturalHeight;
+  if (width < 2 || height < 2) {
+    URL.revokeObjectURL(url);
+    if (token === loadToken) toast('图片尺寸过小（至少 2 × 2 px），无法生成视频');
+    return;
+  }
+
+  // 释放上一张图片的 ObjectURL
+  if (state.img && state.img.url) URL.revokeObjectURL(state.img.url);
+  clearResult();     // 换了新图，旧结果不再对应当前内容
+
+  state.img = {
+    el: probe, url, file, name,
+    width, height, size: Number(file.size) || 0,
+    type: file.type || '',
+  };
+
+  // 各方向的默认尺寸：垂直 = 图片宽 × 1920；水平 = 1920 × 图片高
+  state.sizes = {
+    vertical: { w: Math.min(width, 8192), h: 1920 },
+    horizontal: { w: 1920, h: Math.min(height, 8192) },
+  };
+  state.mode = getMode();
+  applySizeInputs();
+
+  // 预览区展示
+  dom.previewImg.src = url;
+  dom.previewImg.hidden = false;
+  dom.emptyState.hidden = true;
+  dom.zoomTools.hidden = false;
+  dom.metaChips.hidden = false;
+  dom.scrubRow.hidden = false;
+  dom.previewSub.textContent = `已导入：${name}`;
+  dom.chipDims.textContent = `${width} × ${height}`;
+  dom.chipSize.textContent = state.img.size ? formatBytes(state.img.size) : '—';
+  dom.viewport.classList.add('ready');
+
+  // 取景位置归零 + 适应窗口 + 实时计算
+  state.pos = 0;
+  stopPlay();
+  view.autoFit = true;
+  fitView();
+  recompute();
+  renderActionUI();
+  toast(`已导入图片：${width} × ${height}`, 1800);
+}
+
+// 点击选择（桌面与移动端通用；accept="image/*" 不加 capture，移动端可选相册或拍照）
+function openFilePicker() { dom.fileInput.click(); }
+dom.pickBtn.addEventListener('click', openFilePicker);
+dom.replaceBtn.addEventListener('click', openFilePicker);
+dom.fileInput.addEventListener('change', () => {
+  const file = dom.fileInput.files && dom.fileInput.files[0];
+  dom.fileInput.value = '';            // 允许重复选择同一文件
+  if (file) handleFile(file);
+});
+
+// 拖拽上传（桌面端）：拖到窗口任意位置即可
+let dragDepth = 0;
+function isFileDrag(e) {
+  const dt = e.dataTransfer;
+  if (!dt) return false;
+  const types = Array.from(dt.types || []);
+  return types.includes('Files');
+}
+window.addEventListener('dragenter', (e) => {
+  if (!isFileDrag(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  dom.dropOverlay.hidden = false;
+  dom.viewport.classList.add('dragover');
+});
+window.addEventListener('dragover', (e) => {
+  if (!isFileDrag(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+  dom.dropOverlay.hidden = false;
+});
+window.addEventListener('dragleave', (e) => {
+  if (!isFileDrag(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) {
+    dom.dropOverlay.hidden = true;
+    dom.viewport.classList.remove('dragover');
+  }
+});
+window.addEventListener('drop', (e) => {
+  if (!isFileDrag(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  dom.dropOverlay.hidden = true;
+  dom.viewport.classList.remove('dragover');
+  const files = e.dataTransfer.files;
+  const file = pickImageFile(files);
+  if (file) handleFile(file);
+  else if (files && files.length) toast('未找到可用的图片文件，请拖入 PNG / JPG / WEBP 图片');
+});
+
+// 粘贴上传（桌面端 Ctrl / ⌘ + V）
+document.addEventListener('paste', (e) => {
+  const cd = e.clipboardData;
+  if (!cd) return;
+  let file = null;
+  const items = cd.items ? Array.from(cd.items) : [];
+  for (const it of items) {
+    if (it.kind === 'file' && it.type && it.type.startsWith('image/')) {
+      file = it.getAsFile();
+      if (file) break;
+    }
+  }
+  if (!file && cd.files && cd.files.length) file = pickImageFile(cd.files);
+  if (file) {
+    e.preventDefault();
+    handleFile(file);
+  }
+});
+
+/* ============================================================
+ * 6. 参数读取 / 校验 / 界面同步
+ * ============================================================ */
+function getMode() {
+  const el = document.querySelector('input[name="mode"]:checked');
+  return el && el.value === 'horizontal' ? 'horizontal' : 'vertical';
+}
+
+/** 读取全部表单参数（原始值，computePlan 内部负责钳制） */
+function readParams() {
+  return {
+    mode: getMode(),
+    w: dom.widthInput.value,
+    h: dom.heightInput.value,
+    limitEnabled: dom.limitToggle.checked,
+    limitMax: dom.limitInput.value,
+    fps: dom.fpsInput.value,
+    step: dom.stepInput.value,
+    headOn: dom.headToggle.checked,
+    headMs: dom.headMsInput.value,
+    tailOn: dom.tailToggle.checked,
+    tailMs: dom.tailMsInput.value,
+  };
+}
+
+/** 把当前方向的宽高写回 state.sizes，切换方向时不丢用户输入 */
+function storeCurrentSize() {
+  if (!state.img || !state.sizes) return;
+  state.sizes[state.mode] = { w: dom.widthInput.value, h: dom.heightInput.value };
+}
+function applySizeInputs() {
+  const sz = state.sizes && state.sizes[state.mode];
+  if (!sz) return;
+  dom.widthInput.value = sz.w;
+  dom.heightInput.value = sz.h;
+}
+
+/** change 事件时把输入框写回规范值（失焦 / 回车提交后整理） */
+function clampFieldById(input) {
+  switch (input.id) {
+    case 'widthInput':
+      clampField(input, 2, 8192, state.mode === 'vertical' ? (state.img ? state.img.width : 1920) : 1920);
+      break;
+    case 'heightInput':
+      clampField(input, 2, 8192, state.mode === 'vertical' ? 1920 : (state.img ? state.img.height : 1920));
+      break;
+    case 'limitInput': clampField(input, 120, 4096, DEFAULT_LIMIT); break;
+    case 'fpsInput': clampField(input, 1, 60, 30); break;
+    case 'stepInput': clampField(input, 1, 1000, 1); break;
+    case 'headMsInput':
+    case 'tailMsInput': clampField(input, 0, 600000, 500); break;
+    default: break;
+  }
+}
+function clampField(input, min, max, fallback) {
+  const raw = String(input.value).trim();
+  let n = Math.round(Number(raw));
+  if (raw === '' || !isFinite(n)) n = fallback;
+  n = Math.min(max, Math.max(min, n));
+  input.value = String(n);
+}
+
+/** 方向切换：保存旧方向尺寸，载入新方向尺寸，重新适配预览与取景位置 */
+function onModeChange() {
+  const next = getMode();
+  if (next === state.mode) return;
+  if (state.img && state.sizes) storeCurrentSize();
+  state.mode = next;
+  if (state.img && state.sizes) applySizeInputs();
+  state.pos = 0;
+  stopPlay();
+  if (state.img) fitView();
+  recompute();
+}
+
+dom.paramsCard.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!t.matches || !t.matches('input')) return;
+  if (t.name === 'mode') return;                 // 单选在 change 中统一处理
+  if (t.id === 'widthInput' || t.id === 'heightInput') storeCurrentSize();
+  recompute();
+});
+dom.paramsCard.addEventListener('change', (e) => {
+  const t = e.target;
+  if (!t.matches || !t.matches('input')) return;
+  if (t.name === 'mode') { onModeChange(); return; }
+  if (t.type === 'number') clampFieldById(t);
+  if (t.id === 'widthInput' || t.id === 'heightInput') storeCurrentSize();
+  recompute();
+});
+
+/** 参数区辅助文案与禁用态（限制 / 停顿输入框） */
+function updateControlsUI(params, plan) {
+  const vertical = params.mode === 'vertical';
+  dom.limitLabel.textContent = vertical ? '限制最大宽度' : '限制最大高度';
+  dom.sizeNote.textContent = plan && plan.valid
+    ? `实际输出 ${plan.vw} × ${plan.vh}`
+    : (vertical ? '默认：宽 = 图片宽，高 = 1920' : '默认：宽 = 1920，高 = 图片高');
+
+  const limitVal = clampInt(params.limitMax, 120, 4096, DEFAULT_LIMIT);
+  dom.limitInput.disabled = !params.limitEnabled;
+  dom.limitInputWrap.classList.toggle('disabled', !params.limitEnabled);
+  if (!params.limitEnabled) {
+    dom.limitHint.textContent = `已关闭「${vertical ? '最大宽度' : '最大高度'}」限制：输出尺寸可能很大，生成会明显变慢`;
+  } else if (isTouch) {
+    dom.limitHint.textContent = `移动端已自动降低分辨率以提升速度（默认 720px），当前上限 ${limitVal}px`;
+  } else {
+    dom.limitHint.textContent = `桌面端默认 1080px，当前上限 ${limitVal}px；调小可加快生成`;
+  }
+
+  dom.headMsInput.disabled = !params.headOn;
+  dom.headInputWrap.classList.toggle('disabled', !params.headOn);
+  dom.tailMsInput.disabled = !params.tailOn;
+  dom.tailInputWrap.classList.toggle('disabled', !params.tailOn);
+}
+
+/** 实时计算结果的展示 */
+function renderCalc(plan, params) {
+  const valid = !!(plan && plan.valid);
+  if (!valid) {
+    dom.statD.textContent = '—';
+    dom.statN.textContent = '—';
+    dom.statScroll.textContent = '—';
+    dom.statOut.textContent = '—';
+    dom.statHead.textContent = '—';
+    dom.statTail.textContent = '—';
+    dom.totalNum.textContent = '—';
+    dom.totalSub.textContent = state.img ? '当前参数无效' : '导入图片后显示计算结果';
+    dom.formulaLine.hidden = true;
+    dom.chipOut.textContent = '—';
+    renderNotes(plan ? plan.notes : []);
+    dom.cropFrame.hidden = true;
+    dom.scrubRow.hidden = true;
+    return;
+  }
+
+  dom.statD.textContent = `${fmtInt(plan.D)} px`;
+  dom.statN.textContent = `${fmtInt(plan.N)} 帧`;
+  dom.statScroll.textContent = `${plan.tScroll.toFixed(2)} s`;
+  dom.statOut.textContent = `${plan.vw} × ${plan.vh}`;
+  dom.statHead.textContent = `${plan.tHead.toFixed(2)} s`;
+  dom.statTail.textContent = `${plan.tTail.toFixed(2)} s`;
+  dom.totalNum.textContent = plan.total.toFixed(2);
+  dom.totalSub.textContent = `≈ ${fmtClock(plan.total)} · ${fmtInt(plan.frames)} 帧 @ ${plan.fps} fps`;
+
+  // 公式展示（严格按规格中的 D / N / T 公式展开）
+  const nExpr = plan.D === 0 ? '1（不滚动）' : `⌈${fmtInt(plan.D)} / ${plan.step}⌉ = ${fmtInt(plan.N)}`;
+  const dimPart = plan.mode === 'vertical'
+    ? `D = max(0, 图片高 ${plan.eh} − 视频高 ${plan.vh}) = ${fmtInt(plan.D)}`
+    : `D = max(0, 图片宽 ${plan.ew} − 视频宽 ${plan.vw}) = ${fmtInt(plan.D)}`;
+  dom.formulaLine.textContent =
+    `${dimPart}\nN = ${nExpr}\nT = ${plan.tHead.toFixed(2)} (首帧) + ${plan.tScroll.toFixed(2)} (滚动) + ${plan.tTail.toFixed(2)} (尾帧) = ${plan.total.toFixed(2)} s`;
+  dom.formulaLine.hidden = false;
+
+  renderNotes(plan.notes);
+  dom.chipOut.textContent = `${plan.vw} × ${plan.vh}`;
+  dom.scrubRow.hidden = false;
+  syncScrubUI();
+  updateFrameOverlay();
+}
+
+function renderNotes(notes) {
+  dom.notesList.innerHTML = '';
+  if (!notes || !notes.length) {
+    dom.notesList.hidden = true;
+    return;
+  }
+  notes.forEach((n) => {
+    const li = document.createElement('li');
+    li.className = `note ${n.type === 'warn' ? 'note-warn' : 'note-info'}`;
+    const ic = document.createElement('span');
+    ic.className = 'ic';
+    ic.textContent = n.type === 'warn' ? '!' : 'i';
+    const tx = document.createElement('span');
+    tx.textContent = n.text;
+    li.append(ic, tx);
+    dom.notesList.appendChild(li);
+  });
+  dom.notesList.hidden = false;
+}
+
+/** 参数变化后统一重算（实时刷新：输入即算） */
+function recompute() {
+  const params = readParams();
+  const plan = computePlan(params, state.img);
+  state.plan = plan;
+  if (!plan.valid) state.pos = 0;
+  else if (state.pos > plan.D) state.pos = plan.D;
+
+  updateControlsUI(params, plan);
+  renderCalc(plan, params);
+
+  // 状态栏提示随参数刷新
+  if (state.phase === 'done' && !state.generating) {
+    setPhase('idle', '参数已更新，可重新生成视频');
+  } else if (state.phase === 'idle' && !state.generating) {
+    setStatus(!state.img
+      ? '导入图片后即可生成'
+      : plan.valid
+        ? (state.hasResult ? '参数已更新，可重新生成视频' : '参数已就绪，点击「生成视频」开始')
+        : '当前参数无效，请检查输入');
+  }
+  renderActionUI();
+}
+
+/* ============================================================
+ * 7. 操作卡片状态渲染
+ * ============================================================ */
+function setStatus(text) { dom.statusText.textContent = text; }
+
+function setPhase(phase, text) {
+  state.phase = phase;
+  dom.actionCard.dataset.phase = phase;
+  if (text !== undefined) setStatus(text);
+  renderActionUI();
+}
+
+const BUSY_PHASES = ['prepare', 'engine', 'encoding', 'finalize'];
+
+function renderActionUI() {
+  const phase = state.phase;
+  const busy = BUSY_PHASES.includes(phase);
+  const canGenerate = !!(state.wasmOk && state.plan && state.plan.valid) && !busy;
+
+  dom.cancelBtn.hidden = !busy;
+  dom.generateBtn.disabled = !canGenerate;
+  dom.generateBtn.classList.toggle('is-busy', busy);
+  dom.generateLabel.textContent = busy
+    ? (phase === 'engine' ? '加载引擎中…' : '生成中…')
+    : (state.hasResult ? '重新生成视频' : '生成视频');
+
+  dom.statusSpinner.hidden = !busy;
+  dom.progressWrap.hidden = !(busy || phase === 'done');
+  dom.progressWrap.classList.toggle('indeterminate', phase === 'engine');
+  dom.progressPct.hidden = !(phase === 'encoding' || phase === 'finalize' || phase === 'done');
+  dom.errorBox.hidden = phase !== 'error';
+  if (!busy && phase !== 'done') {
+    dom.progressBar.style.width = '0%';
+    dom.progressWrap.classList.remove('indeterminate');
+    dom.progressWrap.setAttribute('aria-valuenow', '0');
+  }
+}
+
+function setProgress(pct, text) {
+  const v = Math.min(100, Math.max(0, Math.round(pct)));
+  dom.progressBar.style.width = `${v}%`;
+  dom.progressWrap.setAttribute('aria-valuenow', String(v));
+  dom.progressPct.textContent = `${v}%`;
+  if (text) setStatus(text);
+}
+
+/* ============================================================
+ * 8. FFmpeg 引擎加载（单线程 core，不依赖 SharedArrayBuffer）
+ * ------------------------------------------------------------
+ * 说明：@ffmpeg/ffmpeg 0.12.6 的浏览器 ESM 构建内部会执行
+ *   new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
+ * 直接跨域加载 CDN 上的 worker.js 时，部分浏览器对跨域模块 worker 及其
+ * 相对 import 支持不稳定。这里拦截 Worker 构造，把 worker.js / const.js /
+ * errors.js 内联成同源 Blob 模块后再交给 FFmpeg 类，稳定且无需打包工具。
+ * 单线程 core（@ffmpeg/core 0.12.6 的 esm 构建）不依赖 SharedArrayBuffer，
+ * 可在无跨源隔离的普通页面与移动端直接运行。
+ * ============================================================ */
+const FFMPEG_VERSION = '0.12.6';
+const CDN_SOURCES = [
+  {
+    name: 'unpkg',
+    ffmpegBase: `https://unpkg.com/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/esm`,
+    coreBase: `https://unpkg.com/@ffmpeg/core@${FFMPEG_VERSION}/dist/esm`,
+  },
+  {
+    name: 'jsdelivr',
+    ffmpegBase: `https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@${FFMPEG_VERSION}/dist/esm`,
+    coreBase: `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_VERSION}/dist/esm`,
+  },
+];
+
+let ffmpeg = null;                 // FFmpeg 实例
+let ffmpegLoaded = false;
+let engineLoadingPromise = null;
+let engineStatus = 'idle';
+let currentWorkerBlobUrl = null;   // 当前 CDN 对应的内联 worker Blob URL
+let workerPatchInstalled = false;
+let workerErrorHandler = null;     // 当前加载尝试的 worker 错误回调（用于快速失败）
+
+function setEngineUI(status, text) {
+  engineStatus = status;
+  dom.enginePill.dataset.state = status;
+  dom.engineText.textContent = text || ({
+    idle: 'FFmpeg 引擎：未加载',
+    loading: 'FFmpeg 引擎：加载中…',
+    ready: 'FFmpeg 引擎：已就绪',
+    error: 'FFmpeg 引擎：加载失败',
+  })[status] || 'FFmpeg 引擎：未加载';
+}
+
+function withTimeout(promise, ms, message) {
+  let timer = 0;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function fetchText(url) {
+  const res = await fetch(url, { mode: 'cors' });
+  if (!res.ok) throw new Error(`HTTP ${res.status} (${url})`);
+  return res.text();
+}
+
+/** 把 @ffmpeg/ffmpeg 的 worker.js 与依赖内联成一个自包含的模块 Blob */
+async function buildInlinedWorkerBlob(ffmpegBase) {
+  const [workerSrc, constSrc, errorsSrc] = await Promise.all([
+    fetchText(`${ffmpegBase}/worker.js`),
+    fetchText(`${ffmpegBase}/const.js`),
+    fetchText(`${ffmpegBase}/errors.js`),
+  ]);
+  const strip = (src) => src
+    .replace(/import\s+[\s\S]*?from\s*["']\.\/[^"']+["'];?/g, '')
+    .replace(/export\s+(?=(?:const|let|var|function|class)\b)/g, '');
+  const code = [strip(constSrc), strip(errorsSrc), strip(workerSrc)].join('\n');
+  return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+}
+
+/** 安装 Worker 拦截补丁：命中 @ffmpeg/ffmpeg 的 worker.js 时改用内联 Blob */
+function installWorkerPatch() {
+  if (workerPatchInstalled) return;
+  const NativeWorker = window.Worker;
+  window.Worker = class extends NativeWorker {
+    constructor(url, options) {
+      // 注意：FFmpeg 类传入的是 URL 对象（new URL('./worker.js', import.meta.url)），也可能直接传字符串
+      const href = typeof url === 'string' ? url : (url && typeof url.href === 'string' ? url.href : '');
+      const hit = /@ffmpeg\/ffmpeg@[^/]+\/dist\/esm\/worker\.js$/.test(href);
+      super(hit && currentWorkerBlobUrl ? currentWorkerBlobUrl : url, options);
+      if (hit) {
+        // worker 脚本加载失败 / 无法解析时浏览器只会派发 error 事件，
+        // FFmpeg 类的 load() 不会 reject，这里主动通知以便快速失败并切换 CDN
+        this.addEventListener('error', (ev) => {
+          const msg = (ev && ev.message) || 'worker 脚本加载失败（可能是 file:// 或网络限制）';
+          if (typeof workerErrorHandler === 'function') workerErrorHandler(msg);
+        });
+        this.addEventListener('messageerror', () => {
+          if (typeof workerErrorHandler === 'function') workerErrorHandler('worker 消息反序列化失败');
+        });
+      }
+    }
+  };
+  workerPatchInstalled = true;
+}
+
+/** 从指定 CDN 创建并加载引擎实例 */
+async function createEngineFromSource(src) {
+  setStatus('正在加载 FFmpeg 引擎（首次加载约需 10~30 秒）…');
+  setEngineUI('loading');
+
+  const workerBlob = await buildInlinedWorkerBlob(src.ffmpegBase);
+  currentWorkerBlobUrl = workerBlob;
+  installWorkerPatch();
+
+  // ESM 版单线程 core：coreURL 用 Blob 模块，wasmURL 直接走 CDN（带 CORS）
+  const coreURL = URL.createObjectURL(new Blob([await fetchText(`${src.coreBase}/ffmpeg-core.js`)], { type: 'text/javascript' }));
+  const wasmURL = `${src.coreBase}/ffmpeg-core.wasm`;
+
+  const mod = await import(/* @vite-ignore */ `${src.ffmpegBase}/index.js`);
+  const instance = new mod.FFmpeg();
+  instance.on('progress', (p) => {
+    if (state.generating && state.phase === 'encoding') handleEngineProgress(p);
+  });
+  instance.on('log', (line) => {
+    if (DEBUG) console.log('[ffmpeg]', line);
+  });
+
+  let rejectWorkerError = null;
+  const workerErrorPromise = new Promise((_, reject) => { rejectWorkerError = reject; });
+  workerErrorHandler = (msg) => {
+    if (rejectWorkerError) rejectWorkerError(new Error(`Worker 启动失败：${msg}`));
+  };
+  try {
+    await withTimeout(
+      Promise.race([instance.load({ coreURL, wasmURL }), workerErrorPromise]),
+      90000, 'FFmpeg 引擎加载超时，请检查网络后重试'
+    );
+  } catch (err) {
+    try { instance.terminate(); } catch (e) {}
+    URL.revokeObjectURL(coreURL);
+    URL.revokeObjectURL(workerBlob);
+    if (currentWorkerBlobUrl === workerBlob) currentWorkerBlobUrl = null;
+    throw err;
+  } finally {
+    workerErrorHandler = null;
+  }
+
+  ffmpeg = instance;
+  ffmpegLoaded = true;
+  setEngineUI('ready');
+  console.info(`[LongPicToVideo] FFmpeg 引擎已从 ${src.name} 加载完成`);
+  return instance;
+}
+
+/** 懒加载引擎：依次尝试多个 CDN，全部失败时抛出带原因的异常 */
+function loadEngine() {
+  if (ffmpegLoaded && ffmpeg) return Promise.resolve(ffmpeg);
+  if (engineLoadingPromise) return engineLoadingPromise;
+  engineLoadingPromise = (async () => {
+    let lastError = null;
+    for (const src of CDN_SOURCES) {
+      try {
+        return await createEngineFromSource(src);
+      } catch (err) {
+        lastError = err;
+        console.warn(`[LongPicToVideo] 从 ${src.name} 加载 FFmpeg 失败：`, err);
+      }
+    }
+    setEngineUI('error');
+    const reason = lastError && lastError.message ? lastError.message : '网络异常';
+    throw new Error(`FFmpeg 引擎加载失败：${reason}`);
+  })();
+  engineLoadingPromise.then(
+    () => { engineLoadingPromise = null; },
+    () => { engineLoadingPromise = null; }
+  );
+  return engineLoadingPromise;
+}
+
+/** 引擎异常 / 取消后重置，下次生成时重新加载 */
+function resetEngine() {
+  if (ffmpeg) { try { ffmpeg.terminate(); } catch (e) {} }
+  ffmpeg = null;
+  ffmpegLoaded = false;
+  setEngineUI('idle', 'FFmpeg 引擎：待重新加载');
+}
+
+/** 编码进度：优先用回调里的 time（微秒）除以总时长，其次才用 progress */
+function handleEngineProgress(data) {
+  if (!state.generating || state.cancelled) return;
+  const info = data || {};
+  let ratio = 0;
+  if (typeof info.time === 'number' && isFinite(info.time) && state.activeTotal > 0) {
+    ratio = (info.time / 1e6) / state.activeTotal;
+  } else if (typeof info.progress === 'number' && isFinite(info.progress)) {
+    ratio = info.progress;
+  }
+  if (!(ratio > 0)) return;
+  const pct = Math.min(99, Math.max(1, Math.round(ratio * 100)));
+  if (pct === state.lastPct) return;     // 百分比未变化时不重复刷新 DOM
+  state.lastPct = pct;
+  setProgress(pct, `正在编码视频… ${pct}%`);
+}
+
+/* ============================================================
+ * 9. 尺寸预缩放：Canvas -> PNG Blob
+ * ------------------------------------------------------------
+ * 先用 Canvas 把原图预缩放到目标尺寸（plan.canvasW × plan.canvasH），
+ * 避免 FFmpeg 直接解码超大图片导致 wasm 内存不足。
+ * 优先 OffscreenCanvas + convertToBlob，不支持时回退普通 <canvas>。
+ * ============================================================ */
+async function renderScaledImage(imgEl, cw, ch) {
+  const srcW = imgEl.naturalWidth || imgEl.width;
+  const srcH = imgEl.naturalHeight || imgEl.height;
+  const draw = (ctx) => {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(imgEl, 0, 0, srcW, srcH, 0, 0, cw, ch);
+  };
+
+  if (typeof OffscreenCanvas === 'function') {
+    try {
+      const oc = new OffscreenCanvas(cw, ch);
+      const ctx = oc.getContext('2d');
+      if (ctx && typeof oc.convertToBlob === 'function') {
+        draw(ctx);
+        const blob = await oc.convertToBlob({ type: 'image/png' });
+        oc.width = 0; oc.height = 0;
+        if (blob) return blob;
+      }
+    } catch (err) {
+      console.warn('[LongPicToVideo] OffscreenCanvas 预缩放失败，回退普通 canvas：', err);
+    }
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('当前浏览器不支持 Canvas 2D，无法处理图片');
+  try {
+    draw(ctx);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('图片过大，画布导出失败，请降低输出分辨率后重试');
+    return blob;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
+/* ============================================================
+ * 10. 滤镜拼接与 FFmpeg 命令参数
+ * ------------------------------------------------------------
+ * 垂直：-vf "crop={vw}:{vh}:0:min(n*{step}\,{D}),tpad=...,format=yuv420p"
+ * 水平：-vf "crop={vw}:{vh}:min(n*{step}\,{D}):0,tpad=...,format=yuv420p"
+ *  - 滤镜表达式里的逗号必须转义为 \,
+ *  - n 为输入帧序号，min() 把滚动偏移钳制在 D 以内；超过 D 的帧画面停在
+ *    末尾，天然形成「尾帧停顿」（输入端是 -loop 1 无限循环，tpad 的
+ *    stop_duration 不会触发，但效果一致）
+ *  - 首帧停顿用 tpad=start_duration=...:start_mode=clone 克隆首帧实现
+ *  - 若 Canvas 被缩小为代理画布，先 scale 回 ew × eh 再裁剪
+ *  - vw / vh 在 computePlan 中已强制为偶数，保证 yuv420p 编码成功
+ * ============================================================ */
+function buildFilterGraph(plan) {
+  const parts = [];
+  if (plan.needsScale) {
+    // 代理画布（移动端 ≤ 2048 或超长图）放大回布局尺寸，保证裁剪坐标一致
+    parts.push(`scale=${plan.ew}:${plan.eh}`);
+  }
+  const vertical = plan.mode === 'vertical';
+  const offset = `min(n*${plan.step}\\,${plan.D})`;
+  const x = vertical ? '0' : offset;
+  const y = vertical ? offset : '0';
+  parts.push(`crop=${plan.vw}:${plan.vh}:${x}:${y}`);
+  if (plan.tHead > 0 || plan.tTail > 0) {
+    let tpad = 'tpad=start_mode=clone:stop_mode=clone';
+    if (plan.tHead > 0) tpad += `:start_duration=${fmtNum(plan.tHead)}`;
+    if (plan.tTail > 0) tpad += `:stop_duration=${fmtNum(plan.tTail)}`;
+    parts.push(tpad);
+  }
+  parts.push('format=yuv420p');
+  return parts.join(',');
+}
+
+function buildFFmpegArgs(plan, inputName, outputName) {
+  return [
+    '-loop', '1',                                   // 图片无限循环，靠 -t 控制总时长
+    '-framerate', String(plan.fps),                 // 输入帧率（决定 n 的增长速度）
+    '-i', inputName,
+    '-vf', buildFilterGraph(plan),
+    '-r', String(plan.fps),                         // 输出帧率
+    '-t', fmtNum(plan.total),                       // 总时长 = T_head + T_scroll + T_tail
+    '-c:v', 'libx264',
+    '-preset', 'veryfast',
+    '-crf', '23',
+    '-pix_fmt', 'yuv420p',
+    '-movflags', '+faststart',
+    '-an',
+    outputName,
+  ];
+}
+
+/* ============================================================
+ * 11. 生成流程
+ * ============================================================ */
+const ERR_CANCELLED = new Error('CANCELLED');
+let runSeq = 0;                    // 运行序号：取消后让旧任务的所有回调失效
+
+// ---- 防息屏（Screen Wake Lock）：生成期间保持页面常亮，失败静默忽略 ----
+let wakeLockSentinel = null;
+async function acquireWakeLock() {
+  try {
+    if ('wakeLock' in navigator && navigator.wakeLock && !wakeLockSentinel) {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+    }
+  } catch (err) { /* 不支持或被拒绝时静默忽略 */ }
+}
+async function releaseWakeLock() {
+  try { if (wakeLockSentinel) await wakeLockSentinel.release(); } catch (err) {}
+  wakeLockSentinel = null;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.generating) acquireWakeLock();
+});
+
+function explainError(err) {
+  const raw = String(err && err.message ? err.message : err);
+  if (/abort|RuntimeError|out of memory|OOM|memory access|alloc|unreachable|index out of bounds/i.test(raw)) {
+    return {
+      short: '内存不足或引擎异常',
+      detail: 'FFmpeg 引擎可能因内存不足而中止。请尝试：调小「限制最大宽度/高度」、使用尺寸更小的图片，或换到桌面端 Chrome 重试。',
+      engineBroken: true,
+    };
+  }
+  if (/引擎加载失败|加载超时|Worker|Failed to fetch|NetworkError|Load failed|HTTP \d+|import|Failed to load/i.test(raw)) {
+    return {
+      short: 'FFmpeg 引擎加载失败',
+      detail: `${raw}。请检查网络连接后重试；若仍失败，可更换网络环境，或使用桌面端 Chrome / Edge 打开本页面。`,
+      engineBroken: true,
+    };
+  }
+  if (/ffmpeg exited|code \d+/i.test(raw)) {
+    return {
+      short: '视频编码失败',
+      detail: `编码过程返回错误（${raw}）。可尝试降低输出分辨率、缩短停顿时间，或减少图片高度后重试。`,
+      engineBroken: false,
+    };
+  }
+  return {
+    short: '生成失败',
+    detail: `发生未知错误：${raw}。请重试，或降低分辨率后再试。`,
+    engineBroken: false,
+  };
+}
+
+async function generate() {
+  if (state.generating) return;
+  if (!state.wasmOk) {
+    toast('当前浏览器不支持 WebAssembly，请更换 Chrome / Safari / Edge 最新版');
+    return;
+  }
+  const img = state.img;
+  const plan = computePlan(readParams(), img);
+  if (!img || !plan.valid) {
+    toast(!img ? '请先导入一张图片' : '当前参数无效，请检查输入');
+    return;
+  }
+  state.plan = plan;
+  stopPlay();
+
+  const runId = ++runSeq;
+  state.generating = true;
+  state.cancelled = false;
+  state.activeTotal = plan.total;
+  acquireWakeLock();
+
+  const inputName = 'input.png';
+  const outputName = 'out.mp4';
+
+  try {
+    // ---- 阶段 1：Canvas 预缩放 ----
+    setPhase('prepare', '正在预处理图片（Canvas 预缩放）…');
+    setProgress(4);
+    const pngBlob = await renderScaledImage(img.el, plan.canvasW, plan.canvasH);
+    if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
+    setProgress(12, '图片预处理完成');
+
+    // ---- 阶段 2：加载 FFmpeg 引擎（已加载则跳过）----
+    if (!ffmpegLoaded || !ffmpeg) {
+      setPhase('engine', '正在加载 FFmpeg 引擎（首次加载约需 10~30 秒）…');
+      await loadEngine();
+      if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
+    }
+    const ff = ffmpeg;
+    if (!ff) throw new Error('FFmpeg 引擎不可用');
+
+    // ---- 阶段 3：写入虚拟文件系统 ----
+    setPhase('prepare', '正在写入图片到虚拟文件系统…');
+    setProgress(14);
+    const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+    await ff.writeFile(inputName, pngBytes);
+    if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
+
+    // ---- 阶段 4：执行编码 ----
+    const args = buildFFmpegArgs(plan, inputName, outputName);
+    if (DEBUG) console.info('[LongPicToVideo] ffmpeg ' + args.map((a) => (/[\s,]/.test(a) ? `"${a}"` : a)).join(' '));
+    state.lastPct = -1;
+    setPhase('encoding', '正在编码视频… 0%');
+    setProgress(1);
+    const code = await ff.exec(args);
+    if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
+    if (typeof code === 'number' && code !== 0) throw new Error(`ffmpeg exited with code ${code}`);
+
+    // ---- 阶段 5：读取结果 ----
+    setPhase('finalize', '正在读取并封装 MP4…');
+    setProgress(99);
+    const data = await ff.readFile(outputName);
+    if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data || []);
+    if (!bytes.length) throw new Error('生成的视频为空，请降低分辨率后重试');
+    const videoBlob = new Blob([bytes.buffer], { type: 'video/mp4' });
+
+    showResult(videoBlob, plan);
+    setProgress(100);
+    setPhase('done', `生成完成 · ${plan.vw}×${plan.vh} · ${plan.total.toFixed(2)} 秒 · ${formatBytes(videoBlob.size)}`);
+  } catch (err) {
+    // 取消 / 被新任务取代：静默退出
+    if (runId !== runSeq || state.cancelled || err === ERR_CANCELLED ||
+        /terminated/i.test(String(err && err.message ? err.message : err))) {
+      return;
+    }
+    console.error('[LongPicToVideo] 生成失败', err);
+    const info = explainError(err);
+    if (info.engineBroken) resetEngine();
+    setPhase('error', info.short);
+    dom.errorText.textContent = info.detail;
+  } finally {
+    if (runId === runSeq) {
+      state.generating = false;
+      releaseWakeLock();
+      renderActionUI();
+      // 清理 FFmpeg 虚拟文件系统里的临时文件（尽力而为）
+      if (ffmpeg && ffmpegLoaded) {
+        try { await ffmpeg.deleteFile(inputName); } catch (e) {}
+        try { await ffmpeg.deleteFile(outputName); } catch (e) {}
+      }
+    }
+  }
+}
+
+/** 取消当前生成任务：终止 worker，重置为 idle */
+function cancelGeneration() {
+  if (!state.generating) return;
+  const loadingEngine = engineStatus === 'loading';
+  state.cancelled = true;
+  runSeq++;
+  state.generating = false;
+  if (ffmpeg && ffmpegLoaded) {
+    try { ffmpeg.terminate(); } catch (e) {}
+    ffmpeg = null;
+    ffmpegLoaded = false;
+    setEngineUI('idle', 'FFmpeg 引擎：待重新加载');
+  }
+  releaseWakeLock();
+  setProgress(0);
+  setPhase('idle', loadingEngine ? '已取消（引擎仍在后台加载，完成后可重新生成）' : '已取消生成');
+}
+
+dom.generateBtn.addEventListener('click', generate);
+dom.cancelBtn.addEventListener('click', cancelGeneration);
+dom.retryBtn.addEventListener('click', () => {
+  if (state.generating) return;
+  setPhase('idle', '准备重试…');
+  generate();
+});
+
+/* ============================================================
+ * 12. 结果展示与下载兼容分支
+ * ------------------------------------------------------------
+ * 桌面 / Android 浏览器：<a download> 直接下载 blob（同源 blob URL）
+ * iOS Safari：blob 的 <a download> 支持不稳定 -> 展示视频 + 长按保存提示，
+ *            并在 navigator.share({ files }) 可用时提供「分享视频」按钮
+ * 微信 / QQ 内置浏览器：提示用户改用系统浏览器打开
+ * ============================================================ */
+function makeFilename() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `scroll_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.mp4`;
+}
+
+function showResult(blob, plan) {
+  // 释放上一次结果的 ObjectURL，避免内存泄漏
+  if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+  state.resultBlob = blob;
+  state.resultUrl = URL.createObjectURL(blob);
+  state.hasResult = true;
+
+  const filename = makeFilename();
+  state.resultFile = new File([blob], filename, { type: 'video/mp4' });
+
+  dom.resultVideo.src = state.resultUrl;
+  try { dom.resultVideo.load(); } catch (e) {}
+
+  if (platform.isIOS) {
+    // ---- iOS：展示视频 + 长按保存提示；支持 Web Share 时提供分享按钮 ----
+    dom.downloadLink.hidden = true;
+    let canShare = false;
+    try {
+      canShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [state.resultFile] });
+    } catch (e) { canShare = false; }
+    dom.shareBtn.hidden = !canShare;
+    dom.downloadHint.hidden = false;
+    dom.downloadHint.textContent = canShare
+      ? 'iPhone / iPad：请长按上方视频选择「存储到照片」，或点击「分享视频」保存到相册 / 文件。'
+      : 'iPhone / iPad：请长按上方视频，选择「存储到照片」即可保存到相册。';
+  } else {
+    // ---- 桌面 / Android：<a download> ----
+    dom.downloadLink.hidden = false;
+    dom.downloadLink.href = state.resultUrl;
+    dom.downloadLink.download = filename;
+    dom.shareBtn.hidden = true;
+    dom.downloadHint.hidden = false;
+    if (platform.inApp) {
+      dom.downloadHint.textContent = '检测到微信 / QQ 内置浏览器，下载可能受限：请点击右上角「…」选择「在浏览器打开」后再下载。';
+    } else if (platform.isAndroid) {
+      dom.downloadHint.textContent = '若点击下载没有反应，请改用系统浏览器打开本页面，或长按视频保存。';
+    } else {
+      dom.downloadHint.textContent = '点击「下载 MP4」即可保存；若未弹出保存框，请在视频上右键选择「视频另存为」。';
+    }
+  }
+  dom.resultActions.hidden = dom.downloadLink.hidden && dom.shareBtn.hidden;
+
+  dom.resultEmpty.hidden = true;
+  dom.resultBody.hidden = false;
+  dom.resultCard.classList.add('has-result');
+  dom.resultMeta.hidden = false;
+  dom.resultMeta.textContent = `${plan.vw}×${plan.vh} · ${plan.total.toFixed(2)}s`;
+  dom.resultFileLine.textContent = `${filename} · ${plan.vw}×${plan.vh} · ${plan.total.toFixed(2)} 秒 · ${plan.fps} fps · ${formatBytes(blob.size)}`;
+
+  // 移动端：结果在页面下方，生成完成后滚动到结果卡片
+  if (window.matchMedia('(max-width: 1023.98px)').matches) {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => {
+      try { dom.resultCard.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); } catch (e) {}
+    });
+  }
+}
+
+/** 清空当前结果（换图 / 重新开始时） */
+function clearResult() {
+  const hadResult = state.hasResult;
+  state.hasResult = false;
+  if (state.resultUrl) {
+    URL.revokeObjectURL(state.resultUrl);
+    state.resultUrl = null;
+  }
+  state.resultBlob = null;
+  state.resultFile = null;
+  dom.resultBody.hidden = true;
+  dom.resultEmpty.hidden = false;
+  dom.resultMeta.hidden = true;
+  dom.resultCard.classList.remove('has-result');
+  try { dom.resultVideo.pause(); } catch (e) {}
+  dom.resultVideo.removeAttribute('src');
+  try { dom.resultVideo.load(); } catch (e) {}
+  dom.downloadLink.hidden = true;
+  dom.shareBtn.hidden = true;
+  dom.downloadHint.hidden = true;
+  if (hadResult && state.phase === 'done' && !state.generating) {
+    setPhase('idle', '已清空上次结果');
+  }
+}
+
+// 分享按钮（iOS Safari 等支持 Web Share Level 2 的环境）
+dom.shareBtn.addEventListener('click', async () => {
+  const file = state.resultFile;
+  if (!file) return;
+  try {
+    await navigator.share({ files: [file], title: '长图滚动视频', text: '由长图滚动视频生成器导出' });
+  } catch (err) {
+    if (!err || err.name !== 'AbortError') toast('分享未完成，可长按视频保存到相册');
+  }
+});
+
+/* ============================================================
+ * 13. 键盘快捷键 / 兼容性检查 / 初始化
+ * ============================================================ */
+document.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;      // 输入法组合中不响应
+  if (e.key === 'Escape') {
+    if (state.generating) {
+      e.preventDefault();
+      cancelGeneration();
+    }
+    return;
+  }
+  if (e.key === 'Enter') {
+    const t = e.target;
+    const tag = t && t.tagName ? t.tagName : '';
+    // 按钮 / 链接自身的 Enter 行为交给浏览器，避免一次回车触发两次
+    if (tag === 'BUTTON' || tag === 'A' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+    e.preventDefault();
+    if (state.generating) return;
+    if (state.plan && state.plan.valid && state.img) generate();
+    else if (!state.img) toast('请先导入一张图片');
+  }
+});
+
+/** 环境兼容性检查：不支持 WebAssembly / Worker 时给出明确提示 */
+function checkCompat() {
+  const ok = typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function' &&
+    typeof Worker === 'function' && typeof Blob === 'function' && typeof URL === 'function';
+  if (!ok) {
+    state.wasmOk = false;
+    dom.compatBanner.hidden = false;
+    dom.compatBanner.textContent = '当前浏览器不支持 WebAssembly 或 Web Worker，无法运行 FFmpeg 引擎。请更换 Chrome / Safari / Edge 最新版后重试。';
+    setEngineUI('error', 'FFmpeg 引擎：浏览器不支持');
+    return;
+  }
+  // 以 file:// 直接打开时，部分浏览器会限制模块 Worker / 跨域请求，导致 FFmpeg 引擎无法加载
+  if (location.protocol === 'file:') {
+    dom.compatBanner.hidden = false;
+    dom.compatBanner.classList.add('notice');
+    dom.compatBanner.textContent = '检测到当前以 file:// 方式直接打开文件：部分浏览器会限制 Worker 或跨域请求，可能导致 FFmpeg 引擎加载失败。建议在该文件所在目录执行 python3 -m http.server 8080，然后访问 http://localhost:8080/ 。';
+  }
+}
+
+/** 移动端吸底操作栏高度同步，避免遮挡页面底部内容与 Toast */
+function observeActionBar() {
+  if (!('ResizeObserver' in window)) return;
+  const ro = new ResizeObserver(() => {
+    if (window.matchMedia('(max-width: 1023.98px)').matches) {
+      document.documentElement.style.setProperty('--action-h', `${dom.actionCard.offsetHeight}px`);
+    } else {
+      document.documentElement.style.removeProperty('--action-h');
+    }
+  });
+  ro.observe(dom.actionCard);
+}
+
+function init() {
+  checkCompat();
+
+  // 触屏设备自动收紧默认上限：720；桌面默认 1080
+  dom.limitInput.value = String(DEFAULT_LIMIT);
+
+  // 预览 / 空状态提示按输入方式切换文案
+  dom.previewHint.textContent = isTouch
+    ? '单指滑动 · 双指捏合缩放 · 双击恢复适应'
+    : '滚轮滚动长图 · 拖拽平移 · Ctrl / ⌘ + 滚轮缩放 · 双击恢复适应';
+  if (isTouch) {
+    $('emptyDesc').textContent = '点击下方按钮选择相册图片，或直接拍照导入';
+    $('emptyTip').textContent = 'HEIC / AVIF 格式需先转为 JPG / PNG；图片仅在本机处理';
+  }
+
+  observeActionBar();
+  recompute();
+  setPhase('idle', '导入图片后即可生成');
+  setEngineUI('idle');
+}
+
+init();
+</script>
+</body>
+</html>

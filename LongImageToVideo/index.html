@@ -228,6 +228,39 @@
     .engine-pill[data-state="error"] .dot { background: var(--err); }
     @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
 
+    /* 语言切换（简体中文 / English） */
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 44px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+    }
+    .lang-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background .15s ease, color .15s ease;
+    }
+    .lang-btn:hover { color: var(--text); }
+    .lang-btn.active {
+      color: var(--btn-primary-text);
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+    .lang-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
     .compat-banner {
       margin-bottom: 14px;
       padding: 12px 16px;
@@ -1070,6 +1103,8 @@
       }
     }
     @media (max-width: 420px) {
+      .lang-switch { min-height: 40px; padding: 2px; }
+      .lang-btn { min-height: 34px; padding: 0 10px; font-size: 12.5px; }
       .grid-2 { gap: 9px; }
       .card { padding: 14px; }
       .calc-grid { gap: 8px; }
@@ -1093,21 +1128,25 @@
         </svg>
       </div>
       <div class="brand-text">
-        <h1>长图滚动视频生成器</h1>
-        <p>导入长图 · 实时计算时长 · 浏览器本地导出 MP4</p>
+        <h1 data-i18n="app.title">长图滚动视频生成器</h1>
+        <p data-i18n="app.tagline">导入长图 · 实时计算时长 · 浏览器本地导出 MP4</p>
       </div>
     </div>
     <div class="top-actions">
-      <span class="privacy-badge" title="图片只在本地浏览器中处理，不会上传到任何服务器">
+      <div class="lang-switch" id="langSwitch" role="group" aria-label="切换界面语言" data-i18n-attr="aria-label:lang.switchAria">
+        <button type="button" class="lang-btn" data-lang="zh" aria-pressed="true" title="简体中文">中文</button>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="false" title="English">English</button>
+      </div>
+      <span class="privacy-badge" title="图片只在本地浏览器中处理，不会上传到任何服务器" data-i18n-attr="title:privacy.title">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 9.5 4.1-1.2 7-5.1 7-9.5V6l-7-3Z"/>
           <path d="m9 12 2 2 4-4"/>
         </svg>
-        本地处理 · 图片不上传
+        <span data-i18n="privacy.text">本地处理 · 图片不上传</span>
       </span>
       <div class="engine-pill" id="enginePill" data-state="idle" role="status">
         <span class="dot" aria-hidden="true"></span>
-        <span id="engineText">FFmpeg 引擎：未加载</span>
+        <span id="engineText">FFmpeg</span>
       </div>
     </div>
   </header>
@@ -1119,19 +1158,19 @@
       <section class="card preview-card" aria-labelledby="previewTitle">
         <div class="card-head">
           <div>
-            <h2 id="previewTitle">图片预览</h2>
+            <h2 id="previewTitle" data-i18n="preview.title">图片预览</h2>
             <p class="sub" id="previewSub">支持 PNG / JPG / WEBP 等常见图片格式</p>
           </div>
           <div class="zoom-tools" id="zoomTools" hidden>
-            <button type="button" class="icon-btn" id="zoomOutBtn" aria-label="缩小" title="缩小">−</button>
+            <button type="button" class="icon-btn" id="zoomOutBtn" aria-label="缩小" title="缩小" data-i18n-attr="aria-label:preview.zoomOut,title:preview.zoomOut">−</button>
             <span class="zoom-label" id="zoomLabel">100%</span>
-            <button type="button" class="icon-btn" id="zoomInBtn" aria-label="放大" title="放大">＋</button>
-            <button type="button" class="ghost-btn" id="fitBtn" title="适应窗口，双击预览也可恢复">适应</button>
-            <button type="button" class="ghost-btn" id="replaceBtn" title="更换图片">更换</button>
+            <button type="button" class="icon-btn" id="zoomInBtn" aria-label="放大" title="放大" data-i18n-attr="aria-label:preview.zoomIn,title:preview.zoomIn">＋</button>
+            <button type="button" class="ghost-btn" id="fitBtn" title="适应窗口，双击预览也可恢复" data-i18n="preview.fit" data-i18n-attr="title:preview.fitTitle">适应</button>
+            <button type="button" class="ghost-btn" id="replaceBtn" title="更换图片" data-i18n="preview.replace" data-i18n-attr="title:preview.replaceTitle">更换</button>
           </div>
         </div>
 
-        <div class="viewport" id="viewport" aria-label="图片预览区域">
+        <div class="viewport" id="viewport" aria-label="图片预览区域" data-i18n-attr="aria-label:preview.ariaViewport">
           <div class="empty" id="emptyState">
             <div class="empty-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -1140,23 +1179,23 @@
                 <path d="M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15"/>
               </svg>
             </div>
-            <h3>导入一张长图</h3>
+            <h3 data-i18n="empty.title">导入一张长图</h3>
             <p id="emptyDesc">点击选择图片，也可以把图片拖到这里，或直接粘贴（Ctrl / ⌘ + V）</p>
-            <button type="button" class="btn btn-primary" id="pickBtn">选择图片</button>
+            <button type="button" class="btn btn-primary" id="pickBtn" data-i18n="empty.pick">选择图片</button>
             <p class="empty-tip" id="emptyTip">支持 PNG / JPG / WEBP 等；HEIC / AVIF 需先转为 JPG / PNG</p>
           </div>
-          <img id="previewImg" alt="待处理的长图预览" hidden draggable="false">
-          <div class="crop-frame" id="cropFrame" hidden aria-hidden="true"><span class="crop-tag">视频画面</span></div>
+          <img id="previewImg" alt="待处理的长图预览" hidden draggable="false" data-i18n-attr="alt:preview.imgAlt">
+          <div class="crop-frame" id="cropFrame" hidden aria-hidden="true"><span class="crop-tag" data-i18n="preview.cropTag">视频画面</span></div>
         </div>
 
         <div class="preview-foot">
           <div class="meta-chips" id="metaChips" hidden>
-            <span class="chip">原图 <b id="chipDims">—</b></span>
-            <span class="chip">大小 <b id="chipSize">—</b></span>
-            <span class="chip">输出 <b id="chipOut">—</b></span>
+            <span class="chip"><span data-i18n="chip.original">原图</span> <b id="chipDims">—</b></span>
+            <span class="chip"><span data-i18n="chip.size">大小</span> <b id="chipSize">—</b></span>
+            <span class="chip"><span data-i18n="chip.output">输出</span> <b id="chipOut">—</b></span>
           </div>
           <div class="scrub" id="scrubRow" hidden>
-            <button type="button" class="play-btn" id="playBtn" aria-label="播放取景预览" title="播放取景预览">
+            <button type="button" class="play-btn" id="playBtn" aria-label="播放取景预览" title="播放取景预览" data-i18n-attr="aria-label:preview.play,title:preview.play">
               <svg class="ic-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
                 <path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10-6.4a.6.6 0 0 0 0-1l-10-6.4A.6.6 0 0 0 8 5.6Z"/>
               </svg>
@@ -1165,7 +1204,7 @@
                 <rect x="13.5" y="5" width="4" height="14" rx="1.2"/>
               </svg>
             </button>
-            <input type="range" id="scrubRange" min="0" max="0" value="0" step="1" aria-label="取景位置（滚动偏移）">
+            <input type="range" id="scrubRange" min="0" max="0" value="0" step="1" aria-label="取景位置（滚动偏移）" data-i18n-attr="aria-label:preview.scrubAria">
             <span class="scrub-pos" id="scrubPos">0 / 0 px</span>
           </div>
           <p class="hint-line" id="previewHint">单指 / 拖拽平移，双指 / Ctrl + 滚轮缩放</p>
@@ -1176,7 +1215,7 @@
       <!-- 结果卡片 -->
       <section class="card result-card" id="resultCard" aria-labelledby="resultTitle">
         <div class="card-head">
-          <h2 id="resultTitle">生成结果</h2>
+          <h2 id="resultTitle" data-i18n="result.title">生成结果</h2>
           <span class="pill-ok" id="resultMeta" hidden></span>
         </div>
         <div class="result-empty" id="resultEmpty">
@@ -1186,15 +1225,15 @@
               <path d="M8 4.5v15M16 4.5v15M3 9.5h5M3 14.5h5M16 9.5h5M16 14.5h5"/>
             </svg>
           </div>
-          <p>还没有生成视频。导入图片、设置参数后点击「生成视频」，结果会显示在这里，可直接播放和下载。</p>
+          <p data-i18n="result.empty">还没有生成视频。导入图片、设置参数后点击「生成视频」，结果会显示在这里，可直接播放和下载。</p>
         </div>
         <div class="result-body" id="resultBody" hidden>
           <div class="video-wrap">
-            <video id="resultVideo" controls playsinline webkit-playsinline preload="metadata" aria-label="生成结果预览"></video>
+            <video id="resultVideo" controls playsinline webkit-playsinline preload="metadata" aria-label="生成结果预览" data-i18n-attr="aria-label:result.videoAria"></video>
           </div>
           <div class="result-actions" id="resultActions">
-            <a class="btn btn-primary" id="downloadLink" href="#" download>下载 MP4</a>
-            <button type="button" class="btn" id="shareBtn" hidden>分享视频</button>
+            <a class="btn btn-primary" id="downloadLink" href="#" download data-i18n="result.download">下载 MP4</a>
+            <button type="button" class="btn" id="shareBtn" hidden data-i18n="result.share">分享视频</button>
           </div>
           <p class="hint-line" id="downloadHint" hidden></p>
           <p class="file-line" id="resultFileLine"></p>
@@ -1207,21 +1246,21 @@
       <!-- 参数卡片 -->
       <section class="card params-card" id="paramsCard" aria-labelledby="paramsTitle">
         <div class="card-head">
-          <h2 id="paramsTitle">参数配置</h2>
-          <span class="sub">修改后实时重算</span>
+          <h2 id="paramsTitle" data-i18n="params.title">参数配置</h2>
+          <span class="sub" data-i18n="params.sub">修改后实时重算</span>
         </div>
 
         <!-- 滚动方向 -->
         <div class="param-group">
-          <div class="group-label">滚动方向</div>
-          <div class="seg-group" role="radiogroup" aria-label="滚动方向">
+          <div class="group-label" data-i18n="params.scrollDir">滚动方向</div>
+          <div class="seg-group" role="radiogroup" aria-label="滚动方向" data-i18n-attr="aria-label:params.scrollDir">
             <label class="seg">
               <input type="radio" name="mode" value="vertical" checked>
-              <span class="seg-inner"><span class="t">从上到下 <small>垂直滚动</small></span></span>
+              <span class="seg-inner"><span class="t"><span data-i18n="mode.vertical">从上到下</span> <small data-i18n="mode.verticalSub">垂直滚动</small></span></span>
             </label>
             <label class="seg">
               <input type="radio" name="mode" value="horizontal">
-              <span class="seg-inner"><span class="t">从左到右 <small>水平滚动</small></span></span>
+              <span class="seg-inner"><span class="t"><span data-i18n="mode.horizontal">从左到右</span> <small data-i18n="mode.horizontalSub">水平滚动</small></span></span>
             </label>
           </div>
         </div>
@@ -1229,21 +1268,21 @@
         <!-- 视频尺寸 -->
         <div class="param-group">
           <div class="group-head">
-            <div class="group-label">视频尺寸</div>
+            <div class="group-label" data-i18n="params.videoSize">视频尺寸</div>
             <div class="group-note" id="sizeNote">默认：宽 = 图片宽，高 = 1920</div>
           </div>
           <div class="grid-2">
             <div class="field">
-              <label for="widthInput">视频宽度</label>
+              <label for="widthInput" data-i18n="params.width">视频宽度</label>
               <div class="input-wrap">
-                <input id="widthInput" type="number" inputmode="numeric" min="2" max="8192" step="2" placeholder="宽度" autocomplete="off">
+                <input id="widthInput" type="number" inputmode="numeric" min="2" max="8192" step="2" placeholder="宽度" autocomplete="off" data-i18n-attr="placeholder:params.widthPh">
                 <span class="unit">px</span>
               </div>
             </div>
             <div class="field">
-              <label for="heightInput">视频高度</label>
+              <label for="heightInput" data-i18n="params.height">视频高度</label>
               <div class="input-wrap">
-                <input id="heightInput" type="number" inputmode="numeric" min="2" max="8192" step="2" placeholder="高度" autocomplete="off">
+                <input id="heightInput" type="number" inputmode="numeric" min="2" max="8192" step="2" placeholder="高度" autocomplete="off" data-i18n-attr="placeholder:params.heightPh">
                 <span class="unit">px</span>
               </div>
             </div>
@@ -1264,49 +1303,49 @@
         <!-- 滚动节奏 -->
         <div class="param-group">
           <div class="group-head">
-            <div class="group-label">滚动节奏</div>
-            <span class="mini-badge">实时计算</span>
+            <div class="group-label" data-i18n="params.rhythm">滚动节奏</div>
+            <span class="mini-badge" data-i18n="params.liveBadge">实时计算</span>
           </div>
           <div class="grid-2">
             <div class="field">
-              <label for="fpsInput">滚动帧率</label>
+              <label for="fpsInput" data-i18n="params.fps">滚动帧率</label>
               <div class="input-wrap">
                 <input id="fpsInput" type="number" inputmode="numeric" min="1" max="60" step="1" value="30" autocomplete="off">
                 <span class="unit">fps</span>
               </div>
-              <span class="field-hint">每秒播放帧数，1 ~ 60，默认 30</span>
+              <span class="field-hint" data-i18n="params.fpsHint">每秒播放帧数，1 ~ 60，默认 30</span>
             </div>
             <div class="field">
-              <label for="stepInput">每帧滚动像素 <span class="mini-badge">高级</span></label>
+              <label for="stepInput"><span data-i18n="params.step">每帧滚动像素</span> <span class="mini-badge" data-i18n="params.advanced">高级</span></label>
               <div class="input-wrap">
                 <input id="stepInput" type="number" inputmode="numeric" min="1" max="1000" step="1" value="1" autocomplete="off">
-                <span class="unit">px/帧</span>
+                <span class="unit" data-i18n="unit.pxPerFrame">px/帧</span>
               </div>
-              <span class="field-hint">越大滚动越快、视频越短，默认 1</span>
+              <span class="field-hint" data-i18n="params.stepHint">越大滚动越快、视频越短，默认 1</span>
             </div>
           </div>
         </div>
 
         <!-- 首尾停顿 -->
         <div class="param-group">
-          <div class="group-label">首尾停顿</div>
+          <div class="group-label" data-i18n="params.pauses">首尾停顿</div>
           <div class="pause-row">
-            <label class="switch" title="开启 / 关闭首帧停顿">
-              <input type="checkbox" id="headToggle" aria-label="开启或关闭首帧停顿">
+            <label class="switch" title="开启 / 关闭首帧停顿" data-i18n-attr="title:params.headToggleTitle">
+              <input type="checkbox" id="headToggle" aria-label="开启或关闭首帧停顿" data-i18n-attr="aria-label:params.headToggleAria">
               <span class="track"></span>
             </label>
-            <label class="pause-name" for="headMsInput">首帧停顿<small>视频开头停留首帧画面</small></label>
+            <label class="pause-name" for="headMsInput"><span data-i18n="params.headPause">首帧停顿</span><small data-i18n="params.headPauseDesc">视频开头停留首帧画面</small></label>
             <div class="input-wrap sm" id="headInputWrap">
               <input id="headMsInput" type="number" inputmode="numeric" min="0" max="600000" step="50" value="500" disabled autocomplete="off">
               <span class="unit">ms</span>
             </div>
           </div>
           <div class="pause-row">
-            <label class="switch" title="开启 / 关闭尾帧停顿">
-              <input type="checkbox" id="tailToggle" aria-label="开启或关闭尾帧停顿">
+            <label class="switch" title="开启 / 关闭尾帧停顿" data-i18n-attr="title:params.tailToggleTitle">
+              <input type="checkbox" id="tailToggle" aria-label="开启或关闭尾帧停顿" data-i18n-attr="aria-label:params.tailToggleAria">
               <span class="track"></span>
             </label>
-            <label class="pause-name" for="tailMsInput">尾帧停顿<small>视频结尾停留尾帧画面</small></label>
+            <label class="pause-name" for="tailMsInput"><span data-i18n="params.tailPause">尾帧停顿</span><small data-i18n="params.tailPauseDesc">视频结尾停留尾帧画面</small></label>
             <div class="input-wrap sm" id="tailInputWrap">
               <input id="tailMsInput" type="number" inputmode="numeric" min="0" max="600000" step="50" value="500" disabled autocomplete="off">
               <span class="unit">ms</span>
@@ -1318,21 +1357,21 @@
       <!-- 实时计算卡片 -->
       <section class="card calc-card" aria-labelledby="calcTitle" aria-live="polite">
         <div class="card-head">
-          <h2 id="calcTitle">实时计算</h2>
-          <span class="sub">参数变化时自动更新</span>
+          <h2 id="calcTitle" data-i18n="calc.title">实时计算</h2>
+          <span class="sub" data-i18n="calc.sub">参数变化时自动更新</span>
         </div>
         <div class="calc-grid">
-          <div class="stat"><div class="k">滚动距离 D</div><div class="v" id="statD">—</div></div>
-          <div class="stat"><div class="k">滚动帧数 N</div><div class="v" id="statN">—</div></div>
-          <div class="stat"><div class="k">滚动时长</div><div class="v" id="statScroll">—</div></div>
-          <div class="stat"><div class="k">输出尺寸</div><div class="v" id="statOut">—</div></div>
-          <div class="stat"><div class="k">首帧停顿</div><div class="v" id="statHead">—</div></div>
-          <div class="stat"><div class="k">尾帧停顿</div><div class="v" id="statTail">—</div></div>
+          <div class="stat"><div class="k" data-i18n="calc.d">滚动距离 D</div><div class="v" id="statD">—</div></div>
+          <div class="stat"><div class="k" data-i18n="calc.n">滚动帧数 N</div><div class="v" id="statN">—</div></div>
+          <div class="stat"><div class="k" data-i18n="calc.scrollTime">滚动时长</div><div class="v" id="statScroll">—</div></div>
+          <div class="stat"><div class="k" data-i18n="calc.outSize">输出尺寸</div><div class="v" id="statOut">—</div></div>
+          <div class="stat"><div class="k" data-i18n="calc.headPause">首帧停顿</div><div class="v" id="statHead">—</div></div>
+          <div class="stat"><div class="k" data-i18n="calc.tailPause">尾帧停顿</div><div class="v" id="statTail">—</div></div>
         </div>
         <div class="total-box">
           <div class="total-main">
-            <div class="total-label">总时长</div>
-            <div class="big-num"><span id="totalNum">—</span><span class="big-unit">秒</span></div>
+            <div class="total-label" data-i18n="calc.total">总时长</div>
+            <div class="big-num"><span id="totalNum">—</span><span class="big-unit" data-i18n="unit.sec">秒</span></div>
           </div>
           <div class="total-sub" id="totalSub">导入图片后显示计算结果</div>
         </div>
@@ -1341,8 +1380,8 @@
       </section>
 
       <!-- 生成操作卡片（移动端固定吸底） -->
-      <section class="card action-card" id="actionCard" data-phase="idle" aria-label="生成视频">
-        <h2 class="action-title">生成视频</h2>
+      <section class="card action-card" id="actionCard" data-phase="idle" aria-label="生成视频" data-i18n-attr="aria-label:action.title">
+        <h2 class="action-title" data-i18n="action.title">生成视频</h2>
         <div class="action-status">
           <span class="spinner" id="statusSpinner" hidden aria-hidden="true"></span>
           <span class="status-text" id="statusText" role="status">导入图片后即可生成</span>
@@ -1354,7 +1393,7 @@
         <div class="error-box" id="errorBox" hidden>
           <p id="errorText"></p>
           <div class="error-actions">
-            <button type="button" class="btn sm" id="retryBtn">重试</button>
+            <button type="button" class="btn sm" id="retryBtn" data-i18n="action.retry">重试</button>
           </div>
         </div>
         <div class="action-row">
@@ -1364,16 +1403,16 @@
             </svg>
             <span id="generateLabel">生成视频</span>
           </button>
-          <button type="button" class="btn btn-danger-ghost" id="cancelBtn" hidden>取消</button>
+          <button type="button" class="btn btn-danger-ghost" id="cancelBtn" hidden data-i18n="action.cancel">取消</button>
         </div>
-        <p class="action-note" id="actionNote">快捷键：Enter 生成 · Esc 取消（桌面端）</p>
+        <p class="action-note" id="actionNote" data-i18n="action.note">快捷键：Enter 生成 · Esc 取消（桌面端）</p>
       </section>
     </div>
   </main>
 
   <footer class="footer">
-    <p>全部处理都在你的浏览器本地完成（FFmpeg.wasm 单线程内核 + Canvas），图片不会上传到任何服务器；生成期间请保持页面在前台（移动端会自动请求屏幕常亮）。</p>
-    <p>首次生成需联网下载约 30 MB 的 FFmpeg 引擎（约 10~30 秒）；建议通过本地 HTTP 服务打开本页面。支持桌面 Chrome / Edge / Firefox / Safari，Android Chrome，iOS Safari 15+ 与 HarmonyOS 浏览器。</p>
+    <p data-i18n="footer.p1">全部处理都在你的浏览器本地完成（FFmpeg.wasm 单线程内核 + Canvas），图片不会上传到任何服务器；生成期间请保持页面在前台（移动端会自动请求屏幕常亮）。</p>
+    <p data-i18n="footer.p2">首次生成需联网下载约 30 MB 的 FFmpeg 引擎（约 10~30 秒）；建议通过本地 HTTP 服务打开本页面。支持桌面 Chrome / Edge / Firefox / Safari，Android Chrome，iOS Safari 15+ 与 HarmonyOS 浏览器。</p>
   </footer>
 </div>
 
@@ -1385,7 +1424,7 @@
       <path d="m7.5 9.5 4.5-4.5 4.5 4.5"/>
       <path d="M4 15v2.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V15"/>
     </svg>
-    松开即可导入图片
+    <span data-i18n="drop.text">松开即可导入图片</span>
   </div>
 </div>
 
@@ -1404,6 +1443,466 @@ const DEBUG = false;                 // 改为 true 可在控制台查看 ffmpeg
 window.__LPV_DEBUG = DEBUG;
 
 const $ = (id) => document.getElementById(id);
+
+/* ============================================================
+ * 0.1 国际化：简体中文（zh）/ English（en）
+ * ------------------------------------------------------------
+ * 静态文案通过 data-i18n / data-i18n-attr 标记，动态文案通过 t(key, vars) 获取；
+ * 切换语言时只重新渲染文本，不重算参数、不中断生成任务。
+ * ============================================================ */
+const LANG_KEY = 'longPicToVideo.lang';
+function detectLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'zh' || saved === 'en') return saved;
+  } catch (e) { /* 隐私模式 / file:// 下可能不可用 */ }
+  const nav = (navigator.language || '').toLowerCase();
+  return nav.startsWith('zh') ? 'zh' : (nav ? 'en' : 'zh');
+}
+let lang = detectLang();
+
+const I18N = {
+  zh: {
+    'meta.title': '长图滚动视频生成器 · 本地生成 MP4',
+    'meta.description': '浏览器本地运行的长图滚动视频生成器：导入长图，实时计算时长，用 FFmpeg.wasm 导出滚动 MP4，支持桌面与移动端。',
+    'app.title': '长图滚动视频生成器',
+    'app.tagline': '导入长图 · 实时计算时长 · 浏览器本地导出 MP4',
+    'privacy.title': '图片只在本地浏览器中处理，不会上传到任何服务器',
+    'privacy.text': '本地处理 · 图片不上传',
+    'lang.switchAria': '切换界面语言',
+
+    'preview.title': '图片预览',
+    'preview.sub': '支持 PNG / JPG / WEBP 等常见图片格式',
+    'preview.imported': '已导入：{name}',
+    'preview.zoomOut': '缩小',
+    'preview.zoomIn': '放大',
+    'preview.fit': '适应',
+    'preview.fitTitle': '适应窗口，双击预览也可恢复',
+    'preview.replace': '更换',
+    'preview.replaceTitle': '更换图片',
+    'preview.ariaViewport': '图片预览区域',
+    'preview.imgAlt': '待处理的长图预览',
+    'preview.cropTag': '视频画面',
+    'preview.play': '播放取景预览',
+    'preview.pause': '暂停取景预览',
+    'preview.scrubAria': '取景位置（滚动偏移）',
+    'preview.hintTouch': '单指滑动 · 双指捏合缩放 · 双击恢复适应',
+    'preview.hintDesktop': '滚轮滚动长图 · 拖拽平移 · Ctrl / ⌘ + 滚轮缩放 · 双击恢复适应',
+
+    'empty.title': '导入一张长图',
+    'empty.desc': '点击选择图片，也可以把图片拖到这里，或直接粘贴（Ctrl / ⌘ + V）',
+    'empty.descTouch': '点击下方按钮选择相册图片，或直接拍照导入',
+    'empty.tip': '支持 PNG / JPG / WEBP 等；HEIC / AVIF 需先转为 JPG / PNG',
+    'empty.tipTouch': 'HEIC / AVIF 格式需先转为 JPG / PNG；图片仅在本机处理',
+    'empty.pick': '选择图片',
+    'chip.original': '原图',
+    'chip.size': '大小',
+    'chip.output': '输出',
+
+    'result.title': '生成结果',
+    'result.empty': '还没有生成视频。导入图片、设置参数后点击「生成视频」，结果会显示在这里，可直接播放和下载。',
+    'result.videoAria': '生成结果预览',
+    'result.download': '下载 MP4',
+    'result.share': '分享视频',
+    'result.fileLine': '{filename} · {vw}×{vh} · {total} 秒 · {fps} fps · {size}',
+    'result.hintIosShare': 'iPhone / iPad：请长按上方视频选择「存储到照片」，或点击「分享视频」保存到相册 / 文件。',
+    'result.hintIos': 'iPhone / iPad：请长按上方视频，选择「存储到照片」即可保存到相册。',
+    'result.hintInApp': '检测到微信 / QQ 内置浏览器，下载可能受限：请点击右上角「…」选择「在浏览器打开」后再下载。',
+    'result.hintAndroid': '若点击下载没有反应，请改用系统浏览器打开本页面，或长按视频保存。',
+    'result.hintDesktop': '点击「下载 MP4」即可保存；若未弹出保存框，请在视频上右键选择「视频另存为」。',
+
+    'params.title': '参数配置',
+    'params.sub': '修改后实时重算',
+    'params.scrollDir': '滚动方向',
+    'mode.vertical': '从上到下',
+    'mode.verticalSub': '垂直滚动',
+    'mode.horizontal': '从左到右',
+    'mode.horizontalSub': '水平滚动',
+    'params.videoSize': '视频尺寸',
+    'params.width': '视频宽度',
+    'params.height': '视频高度',
+    'params.widthPh': '宽度',
+    'params.heightPh': '高度',
+    'limit.maxW': '限制最大宽度',
+    'limit.maxH': '限制最大高度',
+    'limit.nameW': '最大宽度',
+    'limit.nameH': '最大高度',
+    'params.rhythm': '滚动节奏',
+    'params.liveBadge': '实时计算',
+    'params.fps': '滚动帧率',
+    'params.fpsHint': '每秒播放帧数，1 ~ 60，默认 30',
+    'params.step': '每帧滚动像素',
+    'params.advanced': '高级',
+    'unit.pxPerFrame': 'px/帧',
+    'params.stepHint': '越大滚动越快、视频越短，默认 1',
+    'params.pauses': '首尾停顿',
+    'params.headPause': '首帧停顿',
+    'params.headPauseDesc': '视频开头停留首帧画面',
+    'params.tailPause': '尾帧停顿',
+    'params.tailPauseDesc': '视频结尾停留尾帧画面',
+    'params.headToggleTitle': '开启 / 关闭首帧停顿',
+    'params.headToggleAria': '开启或关闭首帧停顿',
+    'params.tailToggleTitle': '开启 / 关闭尾帧停顿',
+    'params.tailToggleAria': '开启或关闭尾帧停顿',
+    'size.actual': '实际输出 {vw} × {vh}',
+    'size.defaultV': '默认：宽 = 图片宽，高 = 1920',
+    'size.defaultH': '默认：宽 = 1920，高 = 图片高',
+    'limit.hintOff': '已关闭「{name}」限制：输出尺寸可能很大，生成会明显变慢',
+    'limit.hintTouch': '移动端已自动降低分辨率以提升速度（默认 720px），当前上限 {limitVal}px',
+    'limit.hintDesktop': '桌面端默认 1080px，当前上限 {limitVal}px；调小可加快生成',
+
+    'calc.title': '实时计算',
+    'calc.sub': '参数变化时自动更新',
+    'calc.d': '滚动距离 D',
+    'calc.n': '滚动帧数 N',
+    'calc.scrollTime': '滚动时长',
+    'calc.outSize': '输出尺寸',
+    'calc.headPause': '首帧停顿',
+    'calc.tailPause': '尾帧停顿',
+    'calc.total': '总时长',
+    'unit.sec': '秒',
+    'calc.emptyHint': '导入图片后显示计算结果',
+    'calc.invalid': '当前参数无效',
+    'calc.totalSub': '≈ {clock} · {frames} 帧 @ {fps} fps',
+    'calc.nFrames': '{n} 帧',
+    'formula.nStatic': '1（不滚动）',
+    'formula.dVertical': 'D = max(0, 图片高 {eh} − 视频高 {vh}) = {D}',
+    'formula.dHorizontal': 'D = max(0, 图片宽 {ew} − 视频宽 {vw}) = {D}',
+    'formula.line': '{dimPart}\nN = {nExpr}\nT = {tHead} (首帧) + {tScroll} (滚动) + {tTail} (尾帧) = {total} s',
+
+    'note.tooSmall': '图片尺寸过小（至少 2 × 2 px），无法生成视频',
+    'note.limitW': '已按「最大宽度」把视频宽度限制为 {limitMax}px（输入 {asked}px）',
+    'note.limitH': '已按「最大高度」把视频高度限制为 {limitMax}px（输入 {asked}px）',
+    'note.wExceedsImg': '视频宽度 {reqW}px 超过图片宽度 {imgW}px，已自动修正为 {imgW}px',
+    'note.hExceedsImg': '视频高度 {reqH}px 超过图片高度 {imgH}px，已自动修正为 {imgH}px',
+    'note.hExceedsLayout': '视频高度 {reqH}px 超过图片高度 {eh}px，已自动修正为 {eh}px',
+    'note.wExceedsLayout': '视频宽度 {reqW}px 超过图片宽度 {ew}px，已自动修正为 {ew}px',
+    'note.proxyTouch': '移动端已将图片处理分辨率限制为 {canvasW}×{canvasH}（最长边 ≤ 2048px）以节省内存，输出尺寸保持不变',
+    'note.proxyDesktop': '图片过长，已使用 {canvasW}×{canvasH} 的代理画布处理，输出尺寸保持不变',
+    'note.staticForced': '滚动距离为 0 且未开启首尾停顿：避免 0 秒视频，将输出 1 秒静止画面',
+    'note.staticNoPause': '图片尺寸不超过视频窗口（D = 0）：画面静止，时长由首尾停顿决定',
+    'note.limitOnW': '已开启「最大宽度」上限 {limitMax}px；调大上限或提高「每帧滚动像素」可缩短生成时间',
+    'note.limitOnH': '已开启「最大高度」上限 {limitMax}px；调大上限或提高「每帧滚动像素」可缩短生成时间',
+
+    'action.title': '生成视频',
+    'action.generate': '生成视频',
+    'action.regenerate': '重新生成视频',
+    'action.generating': '生成中…',
+    'action.loadingEngine': '加载引擎中…',
+    'action.retry': '重试',
+    'action.cancel': '取消',
+    'action.note': '快捷键：Enter 生成 · Esc 取消（桌面端）',
+
+    'status.readyNoImage': '导入图片后即可生成',
+    'status.paramsUpdated': '参数已更新，可重新生成视频',
+    'status.ready': '参数已就绪，点击「生成视频」开始',
+    'status.invalid': '当前参数无效，请检查输入',
+    'status.prepare': '正在预处理图片（Canvas 预缩放）…',
+    'status.prepareDone': '图片预处理完成',
+    'status.engineLoad': '正在加载 FFmpeg 引擎（首次加载约需 10~30 秒）…',
+    'status.writeFs': '正在写入图片到虚拟文件系统…',
+    'status.encoding0': '正在编码视频… 0%',
+    'status.encodingPct': '正在编码视频… {pct}%',
+    'status.finalize': '正在读取并封装 MP4…',
+    'status.done': '生成完成 · {vw}×{vh} · {total} 秒 · {size}',
+    'status.cancelled': '已取消生成',
+    'status.cancelledEngine': '已取消（引擎仍在后台加载，完成后可重新生成）',
+    'status.retrying': '准备重试…',
+    'status.cleared': '已清空上次结果',
+
+    'engine.idle': 'FFmpeg 引擎：未加载',
+    'engine.loading': 'FFmpeg 引擎：加载中…',
+    'engine.ready': 'FFmpeg 引擎：已就绪',
+    'engine.error': 'FFmpeg 引擎：加载失败',
+    'engine.reloading': 'FFmpeg 引擎：待重新加载',
+    'engine.unsupported': 'FFmpeg 引擎：浏览器不支持',
+    'engine.workerLoadError': 'worker 脚本加载失败（可能是 file:// 或网络限制）',
+    'engine.workerMessageError': 'worker 消息反序列化失败',
+    'engine.workerStartFail': 'Worker 启动失败：{msg}',
+    'engine.loadTimeout': 'FFmpeg 引擎加载超时，请检查网络后重试',
+    'engine.networkError': '网络异常',
+    'engine.loadFail': 'FFmpeg 引擎加载失败：{reason}',
+    'engine.unavailable': 'FFmpeg 引擎不可用',
+
+    'err.canvas2d': '当前浏览器不支持 Canvas 2D，无法处理图片',
+    'err.canvasTooLarge': '图片过大，画布导出失败，请降低输出分辨率后重试',
+    'err.emptyVideo': '生成的视频为空，请降低分辨率后重试',
+    'err.memShort': '内存不足或引擎异常',
+    'err.memDetail': 'FFmpeg 引擎可能因内存不足而中止。请尝试：调小「限制最大宽度/高度」、使用尺寸更小的图片，或换到桌面端 Chrome 重试。',
+    'err.engineShort': 'FFmpeg 引擎加载失败',
+    'err.engineDetail': '{raw}。请检查网络连接后重试；若仍失败，可更换网络环境，或使用桌面端 Chrome / Edge 打开本页面。',
+    'err.encodeShort': '视频编码失败',
+    'err.encodeDetail': '编码过程返回错误（{raw}）。可尝试降低输出分辨率、缩短停顿时间，或减少图片高度后重试。',
+    'err.genericShort': '生成失败',
+    'err.genericDetail': '发生未知错误：{raw}。请重试，或降低分辨率后再试。',
+
+    'toast.needImage': '请先导入一张图片',
+    'toast.invalidParams': '当前参数无效，请检查输入',
+    'toast.noWasm': '当前浏览器不支持 WebAssembly，请更换 Chrome / Safari / Edge 最新版',
+    'toast.pickImage': '请选择图片文件（PNG / JPG / WEBP 等）',
+    'toast.decodeHeic': '当前浏览器无法解码 HEIC / AVIF 图片，请先转换为 JPG 或 PNG 后重试',
+    'toast.decodeFail': '图片解码失败：请确认文件完整，或换用 JPG / PNG 格式后重试',
+    'toast.tooSmall': '图片尺寸过小（至少 2 × 2 px），无法生成视频',
+    'toast.imported': '已导入图片：{w} × {h}',
+    'toast.noImageFile': '未找到可用的图片文件，请拖入 PNG / JPG / WEBP 图片',
+    'toast.shareFail': '分享未完成，可长按视频保存到相册',
+
+    'file.pastedName': '粘贴的图片',
+    'share.title': '长图滚动视频',
+    'share.text': '由长图滚动视频生成器导出',
+
+    'compat.noWasm': '当前浏览器不支持 WebAssembly 或 Web Worker，无法运行 FFmpeg 引擎。请更换 Chrome / Safari / Edge 最新版后重试。',
+    'compat.file': '检测到当前以 file:// 方式直接打开文件：部分浏览器会限制 Worker 或跨域请求，可能导致 FFmpeg 引擎加载失败。建议在该文件所在目录执行 python3 -m http.server 8080，然后访问 http://localhost:8080/ 。',
+
+    'footer.p1': '全部处理都在你的浏览器本地完成（FFmpeg.wasm 单线程内核 + Canvas），图片不会上传到任何服务器；生成期间请保持页面在前台（移动端会自动请求屏幕常亮）。',
+    'footer.p2': '首次生成需联网下载约 30 MB 的 FFmpeg 引擎（约 10~30 秒）；建议通过本地 HTTP 服务打开本页面。支持桌面 Chrome / Edge / Firefox / Safari，Android Chrome，iOS Safari 15+ 与 HarmonyOS 浏览器。',
+    'drop.text': '松开即可导入图片',
+  },
+
+  en: {
+    'meta.title': 'Long Image Scroll Video Generator · Local MP4 Export',
+    'meta.description': 'A browser-based long-image scroll video generator: import a long image, see the duration calculated live, and export a scrolling MP4 with FFmpeg.wasm on desktop and mobile.',
+    'app.title': 'Long Image Scroll Video Generator',
+    'app.tagline': 'Import a long image · Live duration calculation · Export MP4 locally',
+    'privacy.title': 'Images are processed only in your browser and never uploaded to any server',
+    'privacy.text': 'Local only · Images never uploaded',
+    'lang.switchAria': 'Switch interface language',
+
+    'preview.title': 'Image preview',
+    'preview.sub': 'Supports PNG / JPG / WEBP and other common image formats',
+    'preview.imported': 'Imported: {name}',
+    'preview.zoomOut': 'Zoom out',
+    'preview.zoomIn': 'Zoom in',
+    'preview.fit': 'Fit',
+    'preview.fitTitle': 'Fit to window; double-click the preview to reset',
+    'preview.replace': 'Replace',
+    'preview.replaceTitle': 'Replace image',
+    'preview.ariaViewport': 'Image preview area',
+    'preview.imgAlt': 'Preview of the selected long image',
+    'preview.cropTag': 'Video frame',
+    'preview.play': 'Play frame preview',
+    'preview.pause': 'Pause frame preview',
+    'preview.scrubAria': 'Frame position (scroll offset)',
+    'preview.hintTouch': 'One-finger pan · pinch to zoom · double-tap to fit',
+    'preview.hintDesktop': 'Scroll to browse · drag to pan · Ctrl / ⌘ + scroll to zoom · double-click to fit',
+
+    'empty.title': 'Import a long image',
+    'empty.desc': 'Click to choose an image, drag it here, or paste it (Ctrl / ⌘ + V)',
+    'empty.descTouch': 'Tap the button below to choose from your gallery or take a photo',
+    'empty.tip': 'PNG / JPG / WEBP supported; convert HEIC / AVIF to JPG / PNG first',
+    'empty.tipTouch': 'Convert HEIC / AVIF to JPG / PNG first; images stay on your device',
+    'empty.pick': 'Choose image',
+    'chip.original': 'Original',
+    'chip.size': 'Size',
+    'chip.output': 'Output',
+
+    'result.title': 'Result',
+    'result.empty': 'No video yet. Import an image, adjust the settings and click "Generate video" — the result will appear here for playback and download.',
+    'result.videoAria': 'Generated video preview',
+    'result.download': 'Download MP4',
+    'result.share': 'Share video',
+    'result.fileLine': '{filename} · {vw}×{vh} · {total} s · {fps} fps · {size}',
+    'result.hintIosShare': 'iPhone / iPad: long-press the video above and choose "Save to Photos", or tap "Share video" to save to Photos / Files.',
+    'result.hintIos': 'iPhone / iPad: long-press the video above and choose "Save to Photos".',
+    'result.hintInApp': 'WeChat / QQ in-app browser detected; downloads may be restricted. Tap "…" in the top-right corner and choose "Open in Browser" before downloading.',
+    'result.hintAndroid': 'If the download does not start, open this page in your system browser or long-press the video to save it.',
+    'result.hintDesktop': 'Click "Download MP4" to save; if nothing happens, right-click the video and choose "Save video as…".',
+
+    'params.title': 'Settings',
+    'params.sub': 'Recalculates live',
+    'params.scrollDir': 'Scroll direction',
+    'mode.vertical': 'Top to bottom',
+    'mode.verticalSub': 'Vertical scroll',
+    'mode.horizontal': 'Left to right',
+    'mode.horizontalSub': 'Horizontal scroll',
+    'params.videoSize': 'Video size',
+    'params.width': 'Video width',
+    'params.height': 'Video height',
+    'params.widthPh': 'Width',
+    'params.heightPh': 'Height',
+    'limit.maxW': 'Limit max width',
+    'limit.maxH': 'Limit max height',
+    'limit.nameW': 'Max width',
+    'limit.nameH': 'Max height',
+    'params.rhythm': 'Scroll timing',
+    'params.liveBadge': 'Live',
+    'params.fps': 'Frame rate',
+    'params.fpsHint': 'Frames per second, 1–60, default 30',
+    'params.step': 'Scroll step',
+    'params.advanced': 'Advanced',
+    'unit.pxPerFrame': 'px/frame',
+    'params.stepHint': 'Larger = faster scroll and shorter video, default 1',
+    'params.pauses': 'Head & tail pauses',
+    'params.headPause': 'Head pause',
+    'params.headPauseDesc': 'Hold the first frame at the start',
+    'params.tailPause': 'Tail pause',
+    'params.tailPauseDesc': 'Hold the last frame at the end',
+    'params.headToggleTitle': 'Toggle head pause',
+    'params.headToggleAria': 'Enable or disable the head pause',
+    'params.tailToggleTitle': 'Toggle tail pause',
+    'params.tailToggleAria': 'Enable or disable the tail pause',
+    'size.actual': 'Actual output {vw} × {vh}',
+    'size.defaultV': 'Defaults: width = image width, height = 1920',
+    'size.defaultH': 'Defaults: width = 1920, height = image height',
+    'limit.hintOff': '"{name}" limit is off: the output may be very large and generation much slower',
+    'limit.hintTouch': 'On touch devices the resolution is lowered for speed (default 720px); current limit {limitVal}px',
+    'limit.hintDesktop': 'Desktop default is 1080px; current limit {limitVal}px — lower it to generate faster',
+
+    'calc.title': 'Live calculation',
+    'calc.sub': 'Updates as settings change',
+    'calc.d': 'Scroll distance D',
+    'calc.n': 'Scroll frames N',
+    'calc.scrollTime': 'Scroll time',
+    'calc.outSize': 'Output size',
+    'calc.headPause': 'Head pause',
+    'calc.tailPause': 'Tail pause',
+    'calc.total': 'Total duration',
+    'unit.sec': 's',
+    'calc.emptyHint': 'Import an image to see the calculation',
+    'calc.invalid': 'Current settings are invalid',
+    'calc.totalSub': '≈ {clock} · {frames} frames @ {fps} fps',
+    'calc.nFrames': '{n} frames',
+    'formula.nStatic': '1 (no scrolling)',
+    'formula.dVertical': 'D = max(0, image height {eh} − video height {vh}) = {D}',
+    'formula.dHorizontal': 'D = max(0, image width {ew} − video width {vw}) = {D}',
+    'formula.line': '{dimPart}\nN = {nExpr}\nT = {tHead} (head) + {tScroll} (scroll) + {tTail} (tail) = {total} s',
+
+    'note.tooSmall': 'Image is too small (at least 2 × 2 px) to generate a video',
+    'note.limitW': 'Video width limited to {limitMax}px by the max-width limit (you entered {asked}px)',
+    'note.limitH': 'Video height limited to {limitMax}px by the max-height limit (you entered {asked}px)',
+    'note.wExceedsImg': 'Video width {reqW}px exceeds the image width {imgW}px; adjusted to {imgW}px',
+    'note.hExceedsImg': 'Video height {reqH}px exceeds the image height {imgH}px; adjusted to {imgH}px',
+    'note.hExceedsLayout': 'Video height {reqH}px exceeds the scaled image height {eh}px; adjusted to {eh}px',
+    'note.wExceedsLayout': 'Video width {reqW}px exceeds the scaled image width {ew}px; adjusted to {ew}px',
+    'note.proxyTouch': 'On mobile, image processing is capped at {canvasW}×{canvasH} (longest side ≤ 2048px) to save memory; output size is unchanged',
+    'note.proxyDesktop': 'Very long image: processed on a {canvasW}×{canvasH} proxy canvas; output size is unchanged',
+    'note.staticForced': 'Scroll distance is 0 and both pauses are off: a 1-second still video is output instead of 0 seconds',
+    'note.staticNoPause': 'The image fits inside the video window (D = 0): the picture is static and duration is set by the pauses',
+    'note.limitOnW': 'Max-width limit is on ({limitMax}px); raise the limit or increase the scroll step to speed up generation',
+    'note.limitOnH': 'Max-height limit is on ({limitMax}px); raise the limit or increase the scroll step to speed up generation',
+
+    'action.title': 'Generate video',
+    'action.generate': 'Generate video',
+    'action.regenerate': 'Generate again',
+    'action.generating': 'Generating…',
+    'action.loadingEngine': 'Loading engine…',
+    'action.retry': 'Retry',
+    'action.cancel': 'Cancel',
+    'action.note': 'Shortcuts: Enter to generate · Esc to cancel (desktop)',
+
+    'status.readyNoImage': 'Import an image to get started',
+    'status.paramsUpdated': 'Settings updated — ready to generate again',
+    'status.ready': 'Settings ready — click "Generate video" to start',
+    'status.invalid': 'Current settings are invalid — please check the inputs',
+    'status.prepare': 'Preparing image (Canvas pre-scale)…',
+    'status.prepareDone': 'Image prepared',
+    'status.engineLoad': 'Loading the FFmpeg engine (first load takes about 10–30 s)…',
+    'status.writeFs': 'Writing image to the virtual filesystem…',
+    'status.encoding0': 'Encoding video… 0%',
+    'status.encodingPct': 'Encoding video… {pct}%',
+    'status.finalize': 'Reading and packaging MP4…',
+    'status.done': 'Done · {vw}×{vh} · {total} s · {size}',
+    'status.cancelled': 'Generation cancelled',
+    'status.cancelledEngine': 'Cancelled (the engine keeps loading in the background; generate again once it is ready)',
+    'status.retrying': 'Retrying…',
+    'status.cleared': 'Previous result cleared',
+
+    'engine.idle': 'FFmpeg engine: not loaded',
+    'engine.loading': 'FFmpeg engine: loading…',
+    'engine.ready': 'FFmpeg engine: ready',
+    'engine.error': 'FFmpeg engine: failed to load',
+    'engine.reloading': 'FFmpeg engine: needs reloading',
+    'engine.unsupported': 'FFmpeg engine: unsupported browser',
+    'engine.workerLoadError': 'failed to load the worker script (possibly file:// or a network restriction)',
+    'engine.workerMessageError': 'failed to deserialize a worker message',
+    'engine.workerStartFail': 'Worker failed to start: {msg}',
+    'engine.loadTimeout': 'Timed out loading the FFmpeg engine — check your network and retry',
+    'engine.networkError': 'network error',
+    'engine.loadFail': 'Failed to load the FFmpeg engine: {reason}',
+    'engine.unavailable': 'FFmpeg engine unavailable',
+
+    'err.canvas2d': 'This browser does not support Canvas 2D and cannot process images',
+    'err.canvasTooLarge': 'Image too large: canvas export failed. Lower the output resolution and retry.',
+    'err.emptyVideo': 'The generated video is empty — lower the resolution and retry',
+    'err.memShort': 'Out of memory or engine error',
+    'err.memDetail': 'The FFmpeg engine may have stopped due to low memory. Try lowering the max width/height limit, using a smaller image, or switching to desktop Chrome.',
+    'err.engineShort': 'Failed to load the FFmpeg engine',
+    'err.engineDetail': '{raw}. Check your network connection and retry; if it still fails, try another network or open this page in desktop Chrome / Edge.',
+    'err.encodeShort': 'Video encoding failed',
+    'err.encodeDetail': 'Encoding returned an error ({raw}). Try a lower output resolution, shorter pauses, or a shorter image and retry.',
+    'err.genericShort': 'Generation failed',
+    'err.genericDetail': 'Unexpected error: {raw}. Please retry or lower the resolution.',
+
+    'toast.needImage': 'Import an image first',
+    'toast.invalidParams': 'Current settings are invalid — please check the inputs',
+    'toast.noWasm': 'This browser does not support WebAssembly. Please use the latest Chrome / Safari / Edge.',
+    'toast.pickImage': 'Please choose an image file (PNG / JPG / WEBP, etc.)',
+    'toast.decodeHeic': 'This browser cannot decode HEIC / AVIF images; convert to JPG or PNG and try again',
+    'toast.decodeFail': 'Could not decode the image: check that the file is intact or try JPG / PNG',
+    'toast.tooSmall': 'Image is too small (at least 2 × 2 px) to generate a video',
+    'toast.imported': 'Image imported: {w} × {h}',
+    'toast.noImageFile': 'No usable image file found — drop a PNG / JPG / WEBP image',
+    'toast.shareFail': 'Sharing did not complete — long-press the video to save it',
+
+    'file.pastedName': 'Pasted image',
+    'share.title': 'Scrolling long-image video',
+    'share.text': 'Exported from Long Image Scroll Video Generator',
+
+    'compat.noWasm': 'This browser does not support WebAssembly or Web Workers, so the FFmpeg engine cannot run. Please use the latest Chrome / Safari / Edge and retry.',
+    'compat.file': 'This page is opened via file://: some browsers restrict workers or cross-origin requests, which may prevent the FFmpeg engine from loading. Run python3 -m http.server 8080 in this folder and open http://localhost:8080/ instead.',
+
+    'footer.p1': 'Everything runs locally in your browser (single-threaded FFmpeg.wasm + Canvas); images are never uploaded. Keep this page in the foreground while generating (mobile devices are asked to stay awake).',
+    'footer.p2': 'The first generation downloads the ~30 MB FFmpeg engine (about 10–30 s); serve this page over local HTTP. Works in desktop Chrome / Edge / Firefox / Safari, Android Chrome, iOS Safari 15+ and HarmonyOS Browser.',
+    'drop.text': 'Drop to import the image',
+  },
+};
+
+/** 取当前语言文案，支持 {name} 占位符 */
+function t(key, vars) {
+  const table = I18N[lang] || I18N.zh;
+  let out = table[key];
+  if (out === undefined) out = I18N.zh[key];
+  if (out === undefined) out = key;
+  if (vars) {
+    out = out.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m));
+  }
+  return out;
+}
+
+/** 构造带语言键的错误，便于切换语言后重新翻译 */
+function ierr(key, vars) {
+  const err = new Error(t(key, vars));
+  err.i18nKey = key;
+  err.i18nVars = vars || null;
+  return err;
+}
+function errText(err) {
+  if (err && typeof err === 'object' && err.i18nKey) return t(err.i18nKey, err.i18nVars);
+  return String(err && err.message ? err.message : err);
+}
+
+/** 应用静态文案：data-i18n（文本）与 data-i18n-attr（属性，如 title:key,aria-label:key） */
+function applyStaticI18n() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('meta.title');
+  const md = document.querySelector('meta[name="description"]');
+  if (md) md.setAttribute('content', t('meta.description'));
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-attr]').forEach((el) => {
+    el.dataset.i18nAttr.split(',').forEach((pair) => {
+      const i = pair.indexOf(':');
+      if (i < 0) return;
+      el.setAttribute(pair.slice(0, i).trim(), t(pair.slice(i + 1).trim()));
+    });
+  });
+  document.querySelectorAll('.lang-btn').forEach((b) => {
+    const active = b.dataset.lang === lang;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
 
 /** 四舍五入到整数并加千分位：1201 -> "1,201" */
 const fmtInt = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -1485,6 +1984,15 @@ const state = {
   hasResult: false,
   wasmOk: true,
   lastPct: -1,
+  statusKey: '',         // 当前状态文案的语言键与变量
+  statusVars: null,
+  error: null,           // 最近一次失败信息 { shortKey, detailKey, err }
+  compatKey: '',         // 顶部兼容性提示的语言键（空字符串表示无提示）
+  compatNotice: false,
+  resultInfo: null,      // 最近一次结果 { filename, vw, vh, total, fps, size }
+  resultHintKey: '',     // 结果下方保存提示的语言键
+  toastKey: '',          // 当前 Toast 的语言键与变量
+  toastVars: null,
 };
 
 /* ============================================================
@@ -1507,7 +2015,7 @@ function computePlan(params, img) {
   if (!img) return { valid: false, notes, reason: 'no-image' };
   const imgW = img.width, imgH = img.height;
   if (imgW < 2 || imgH < 2) {
-    return { valid: false, notes: [{ type: 'warn', text: '图片尺寸过小（至少 2 × 2 px），无法生成视频' }], reason: 'too-small' };
+    return { valid: false, notes: [{ type: 'warn', key: 'note.tooSmall', vars: null }], reason: 'too-small' };
   }
 
   const vertical = params.mode === 'vertical';
@@ -1520,8 +2028,6 @@ function computePlan(params, img) {
   const defaultH = vertical ? 1920 : imgH;
   let reqW = clampInt(params.w, 2, 8192, defaultW);
   let reqH = clampInt(params.h, 2, 8192, defaultH);
-  const limitName = vertical ? '最大宽度' : '最大高度';
-
   let vw, vh, ew, eh, D;
 
   if (vertical) {
@@ -1529,10 +2035,10 @@ function computePlan(params, img) {
     const askedW = reqW;
     if (params.limitEnabled && reqW > limitMax) {
       reqW = limitMax;
-      notes.push({ type: 'info', text: `已按「${limitName}」把视频宽度限制为 ${limitMax}px（输入 ${askedW}px）` });
+      notes.push({ type: 'info', key: 'note.limitW', vars: { limitMax, asked: askedW } });
     }
     if (reqW > imgW) {
-      notes.push({ type: 'warn', text: `视频宽度 ${reqW}px 超过图片宽度 ${imgW}px，已自动修正为 ${imgW}px` });
+      notes.push({ type: 'warn', key: 'note.wExceedsImg', vars: { reqW, imgW } });
       reqW = imgW;
     }
     vw = evenFloor(reqW);
@@ -1542,7 +2048,7 @@ function computePlan(params, img) {
     eh = evenRound(imgH * scale);
     // ③ 视频高度不能超过缩放后的图片高度，否则提示并自动修正
     if (reqH > eh) {
-      notes.push({ type: 'warn', text: `视频高度 ${reqH}px 超过图片高度 ${eh}px，已自动修正为 ${evenFloor(eh)}px` });
+      notes.push({ type: 'warn', key: 'note.hExceedsLayout', vars: { reqH, eh: evenFloor(eh) } });
       reqH = eh;
     }
     vh = evenFloor(Math.min(reqH, eh));
@@ -1552,10 +2058,10 @@ function computePlan(params, img) {
     const askedH = reqH;
     if (params.limitEnabled && reqH > limitMax) {
       reqH = limitMax;
-      notes.push({ type: 'info', text: `已按「${limitName}」把视频高度限制为 ${limitMax}px（输入 ${askedH}px）` });
+      notes.push({ type: 'info', key: 'note.limitH', vars: { limitMax, asked: askedH } });
     }
     if (reqH > imgH) {
-      notes.push({ type: 'warn', text: `视频高度 ${reqH}px 超过图片高度 ${imgH}px，已自动修正为 ${imgH}px` });
+      notes.push({ type: 'warn', key: 'note.hExceedsImg', vars: { reqH, imgH } });
       reqH = imgH;
     }
     vh = evenFloor(reqH);
@@ -1564,7 +2070,7 @@ function computePlan(params, img) {
     eh = vh;
     // ③ 视频宽度不能超过缩放后的图片宽度
     if (reqW > ew) {
-      notes.push({ type: 'warn', text: `视频宽度 ${reqW}px 超过图片宽度 ${ew}px，已自动修正为 ${evenFloor(ew)}px` });
+      notes.push({ type: 'warn', key: 'note.wExceedsLayout', vars: { reqW, ew: evenFloor(ew) } });
       reqW = ew;
     }
     vw = evenFloor(Math.min(reqW, ew));
@@ -1586,9 +2092,9 @@ function computePlan(params, img) {
     canvasW = Math.max(2, Math.round(ew * k));
     canvasH = Math.max(2, Math.round(eh * k));
     if (isTouch) {
-      notes.push({ type: 'info', text: `移动端已将图片处理分辨率限制为 ${canvasW}×${canvasH}（最长边 ≤ 2048px）以节省内存，输出尺寸保持不变` });
+      notes.push({ type: 'info', key: 'note.proxyTouch', vars: { canvasW, canvasH } });
     } else {
-      notes.push({ type: 'info', text: `图片过长，已使用 ${canvasW}×${canvasH} 的代理画布处理，输出尺寸保持不变` });
+      notes.push({ type: 'info', key: 'note.proxyDesktop', vars: { canvasW, canvasH } });
     }
   }
 
@@ -1603,14 +2109,14 @@ function computePlan(params, img) {
     // 不滚动且首尾停顿都关闭：避免生成 0 秒视频，最小给 1 秒静止画面
     total = Math.max(total, 1);
     forcedStatic = true;
-    notes.push({ type: 'info', text: '滚动距离为 0 且未开启首尾停顿：避免 0 秒视频，将输出 1 秒静止画面' });
+    notes.push({ type: 'info', key: 'note.staticForced', vars: null });
   } else if (D === 0) {
-    notes.push({ type: 'info', text: '图片尺寸不超过视频窗口（D = 0）：画面静止，时长由首尾停顿决定' });
+    notes.push({ type: 'info', key: 'note.staticNoPause', vars: null });
   }
   // 兜底：总时长至少 1 帧
   total = Math.max(total, 1 / fps);
   if (D > 0 && params.limitEnabled) {
-    notes.push({ type: 'info', text: `已开启「${limitName}」上限 ${limitMax}px；调大上限或提高「每帧滚动像素」可缩短生成时间` });
+    notes.push({ type: 'info', key: vertical ? 'note.limitOnW' : 'note.limitOnH', vars: { limitMax } });
   }
 
   const layoutK = vertical ? ew / imgW : eh / imgH;   // 布局像素 / 原图像素
@@ -1663,8 +2169,10 @@ const dom = {
  * 3. 轻提示 Toast
  * ============================================================ */
 let toastTimer = 0;
-function toast(msg, ms = 2400) {
-  dom.toast.textContent = msg;
+function toast(key, ms = 2400, vars = null) {
+  state.toastKey = key;
+  state.toastVars = vars || null;
+  dom.toast.textContent = t(key, vars);
   dom.toast.hidden = false;
   requestAnimationFrame(() => dom.toast.classList.add('show'));
   clearTimeout(toastTimer);
@@ -1672,6 +2180,12 @@ function toast(msg, ms = 2400) {
     dom.toast.classList.remove('show');
     setTimeout(() => { if (!dom.toast.classList.contains('show')) dom.toast.hidden = true; }, 240);
   }, ms);
+}
+
+/** 语言切换后刷新可见的 Toast 文案 */
+function renderToastText() {
+  if (!state.toastKey || dom.toast.hidden) return;
+  dom.toast.textContent = t(state.toastKey, state.toastVars);
 }
 
 /* ============================================================
@@ -1784,7 +2298,7 @@ function startPlay() {
   if (!plan || !plan.valid || plan.D === 0 || state.playing) return;
   state.playing = true;
   dom.playBtn.classList.add('playing');
-  dom.playBtn.setAttribute('aria-label', '暂停取景预览');
+  renderPlayButton();
   if (state.pos >= plan.D) state.pos = 0;
   let last = performance.now();
   const tick = (now) => {
@@ -1807,7 +2321,14 @@ function stopPlay() {
   state.playing = false;
   cancelAnimationFrame(state.rafId || 0);
   dom.playBtn.classList.remove('playing');
-  dom.playBtn.setAttribute('aria-label', '播放取景预览');
+  renderPlayButton();
+}
+
+/** 播放按钮的无障碍标签随播放状态与语言更新 */
+function renderPlayButton() {
+  const label = t(state.playing ? 'preview.pause' : 'preview.play');
+  dom.playBtn.setAttribute('aria-label', label);
+  dom.playBtn.setAttribute('title', label);
 }
 
 // ---- Pointer Events：平移 + 捏合缩放 ----
@@ -1988,10 +2509,10 @@ function pickImageFile(fileList) {
 
 async function handleFile(file) {
   if (!file) return;
-  const name = file.name || '粘贴的图片';
+  const name = file.name || '';
   const looksImage = (file.type && file.type.startsWith('image/')) || IMG_EXT_RE.test(name);
   if (!looksImage) {
-    toast('请选择图片文件（PNG / JPG / WEBP 等）');
+    toast('toast.pickImage');
     return;
   }
   if (state.generating) cancelGeneration();
@@ -2010,9 +2531,7 @@ async function handleFile(file) {
     URL.revokeObjectURL(url);
     if (token === loadToken) {
       const heicLike = HEIC_EXT_RE.test(name) || /heic|heif|avif/i.test(file.type || '');
-      toast(heicLike
-        ? '当前浏览器无法解码 HEIC / AVIF 图片，请先转换为 JPG 或 PNG 后重试'
-        : '图片解码失败：请确认文件完整，或换用 JPG / PNG 格式后重试', 5200);
+      toast(heicLike ? 'toast.decodeHeic' : 'toast.decodeFail', 5200);
     }
     return;
   }
@@ -2022,7 +2541,7 @@ async function handleFile(file) {
   const width = probe.naturalWidth, height = probe.naturalHeight;
   if (width < 2 || height < 2) {
     URL.revokeObjectURL(url);
-    if (token === loadToken) toast('图片尺寸过小（至少 2 × 2 px），无法生成视频');
+    if (token === loadToken) toast('toast.tooSmall');
     return;
   }
 
@@ -2051,7 +2570,7 @@ async function handleFile(file) {
   dom.zoomTools.hidden = false;
   dom.metaChips.hidden = false;
   dom.scrubRow.hidden = false;
-  dom.previewSub.textContent = `已导入：${name}`;
+  renderPreviewTexts();
   dom.chipDims.textContent = `${width} × ${height}`;
   dom.chipSize.textContent = state.img.size ? formatBytes(state.img.size) : '—';
   dom.viewport.classList.add('ready');
@@ -2063,7 +2582,7 @@ async function handleFile(file) {
   fitView();
   recompute();
   renderActionUI();
-  toast(`已导入图片：${width} × ${height}`, 1800);
+  toast('toast.imported', 1800, { w: width, h: height });
 }
 
 // 点击选择（桌面与移动端通用；accept="image/*" 不加 capture，移动端可选相册或拍照）
@@ -2114,7 +2633,7 @@ window.addEventListener('drop', (e) => {
   const files = e.dataTransfer.files;
   const file = pickImageFile(files);
   if (file) handleFile(file);
-  else if (files && files.length) toast('未找到可用的图片文件，请拖入 PNG / JPG / WEBP 图片');
+  else if (files && files.length) toast('toast.noImageFile');
 });
 
 // 粘贴上传（桌面端 Ctrl / ⌘ + V）
@@ -2230,20 +2749,22 @@ dom.paramsCard.addEventListener('change', (e) => {
 /** 参数区辅助文案与禁用态（限制 / 停顿输入框） */
 function updateControlsUI(params, plan) {
   const vertical = params.mode === 'vertical';
-  dom.limitLabel.textContent = vertical ? '限制最大宽度' : '限制最大高度';
+  const limitKey = vertical ? 'limit.maxW' : 'limit.maxH';
+  const limitNameKey = vertical ? 'limit.nameW' : 'limit.nameH';
+  dom.limitLabel.textContent = t(limitKey);
   dom.sizeNote.textContent = plan && plan.valid
-    ? `实际输出 ${plan.vw} × ${plan.vh}`
-    : (vertical ? '默认：宽 = 图片宽，高 = 1920' : '默认：宽 = 1920，高 = 图片高');
+    ? t('size.actual', { vw: plan.vw, vh: plan.vh })
+    : t(vertical ? 'size.defaultV' : 'size.defaultH');
 
   const limitVal = clampInt(params.limitMax, 120, 4096, DEFAULT_LIMIT);
   dom.limitInput.disabled = !params.limitEnabled;
   dom.limitInputWrap.classList.toggle('disabled', !params.limitEnabled);
   if (!params.limitEnabled) {
-    dom.limitHint.textContent = `已关闭「${vertical ? '最大宽度' : '最大高度'}」限制：输出尺寸可能很大，生成会明显变慢`;
+    dom.limitHint.textContent = t('limit.hintOff', { name: t(limitNameKey) });
   } else if (isTouch) {
-    dom.limitHint.textContent = `移动端已自动降低分辨率以提升速度（默认 720px），当前上限 ${limitVal}px`;
+    dom.limitHint.textContent = t('limit.hintTouch', { limitVal });
   } else {
-    dom.limitHint.textContent = `桌面端默认 1080px，当前上限 ${limitVal}px；调小可加快生成`;
+    dom.limitHint.textContent = t('limit.hintDesktop', { limitVal });
   }
 
   dom.headMsInput.disabled = !params.headOn;
@@ -2263,7 +2784,7 @@ function renderCalc(plan, params) {
     dom.statHead.textContent = '—';
     dom.statTail.textContent = '—';
     dom.totalNum.textContent = '—';
-    dom.totalSub.textContent = state.img ? '当前参数无效' : '导入图片后显示计算结果';
+    dom.totalSub.textContent = state.img ? t('calc.invalid') : t('calc.emptyHint');
     dom.formulaLine.hidden = true;
     dom.chipOut.textContent = '—';
     renderNotes(plan ? plan.notes : []);
@@ -2273,21 +2794,28 @@ function renderCalc(plan, params) {
   }
 
   dom.statD.textContent = `${fmtInt(plan.D)} px`;
-  dom.statN.textContent = `${fmtInt(plan.N)} 帧`;
+  dom.statN.textContent = t('calc.nFrames', { n: fmtInt(plan.N) });
   dom.statScroll.textContent = `${plan.tScroll.toFixed(2)} s`;
   dom.statOut.textContent = `${plan.vw} × ${plan.vh}`;
   dom.statHead.textContent = `${plan.tHead.toFixed(2)} s`;
   dom.statTail.textContent = `${plan.tTail.toFixed(2)} s`;
   dom.totalNum.textContent = plan.total.toFixed(2);
-  dom.totalSub.textContent = `≈ ${fmtClock(plan.total)} · ${fmtInt(plan.frames)} 帧 @ ${plan.fps} fps`;
+  dom.totalSub.textContent = t('calc.totalSub', {
+    clock: fmtClock(plan.total), frames: fmtInt(plan.frames), fps: plan.fps,
+  });
 
   // 公式展示（严格按规格中的 D / N / T 公式展开）
-  const nExpr = plan.D === 0 ? '1（不滚动）' : `⌈${fmtInt(plan.D)} / ${plan.step}⌉ = ${fmtInt(plan.N)}`;
+  const nExpr = plan.D === 0
+    ? t('formula.nStatic')
+    : `⌈${fmtInt(plan.D)} / ${plan.step}⌉ = ${fmtInt(plan.N)}`;
   const dimPart = plan.mode === 'vertical'
-    ? `D = max(0, 图片高 ${plan.eh} − 视频高 ${plan.vh}) = ${fmtInt(plan.D)}`
-    : `D = max(0, 图片宽 ${plan.ew} − 视频宽 ${plan.vw}) = ${fmtInt(plan.D)}`;
-  dom.formulaLine.textContent =
-    `${dimPart}\nN = ${nExpr}\nT = ${plan.tHead.toFixed(2)} (首帧) + ${plan.tScroll.toFixed(2)} (滚动) + ${plan.tTail.toFixed(2)} (尾帧) = ${plan.total.toFixed(2)} s`;
+    ? t('formula.dVertical', { eh: plan.eh, vh: plan.vh, D: fmtInt(plan.D) })
+    : t('formula.dHorizontal', { ew: plan.ew, vw: plan.vw, D: fmtInt(plan.D) });
+  dom.formulaLine.textContent = t('formula.line', {
+    dimPart, nExpr,
+    tHead: plan.tHead.toFixed(2), tScroll: plan.tScroll.toFixed(2), tTail: plan.tTail.toFixed(2),
+    total: plan.total.toFixed(2),
+  });
   dom.formulaLine.hidden = false;
 
   renderNotes(plan.notes);
@@ -2310,7 +2838,7 @@ function renderNotes(notes) {
     ic.className = 'ic';
     ic.textContent = n.type === 'warn' ? '!' : 'i';
     const tx = document.createElement('span');
-    tx.textContent = n.text;
+    tx.textContent = t(n.key, n.vars);
     li.append(ic, tx);
     dom.notesList.appendChild(li);
   });
@@ -2330,13 +2858,14 @@ function recompute() {
 
   // 状态栏提示随参数刷新
   if (state.phase === 'done' && !state.generating) {
-    setPhase('idle', '参数已更新，可重新生成视频');
+    setPhase('idle', 'status.paramsUpdated');
   } else if (state.phase === 'idle' && !state.generating) {
     setStatus(!state.img
-      ? '导入图片后即可生成'
+      ? 'status.readyNoImage'
       : plan.valid
-        ? (state.hasResult ? '参数已更新，可重新生成视频' : '参数已就绪，点击「生成视频」开始')
-        : '当前参数无效，请检查输入');
+        ? (state.hasResult ? 'status.paramsUpdated' : 'status.ready')
+        : 'status.invalid');
+    renderStatusText();
   }
   renderActionUI();
 }
@@ -2344,12 +2873,19 @@ function recompute() {
 /* ============================================================
  * 7. 操作卡片状态渲染
  * ============================================================ */
-function setStatus(text) { dom.statusText.textContent = text; }
+function setStatus(key, vars) {
+  state.statusKey = key || '';
+  state.statusVars = vars || null;
+  dom.statusText.textContent = key ? t(key, vars) : '';
+}
+function renderStatusText() {
+  if (state.statusKey) dom.statusText.textContent = t(state.statusKey, state.statusVars);
+}
 
-function setPhase(phase, text) {
+function setPhase(phase, key, vars) {
   state.phase = phase;
   dom.actionCard.dataset.phase = phase;
-  if (text !== undefined) setStatus(text);
+  if (key !== undefined) setStatus(key, vars);
   renderActionUI();
 }
 
@@ -2364,8 +2900,8 @@ function renderActionUI() {
   dom.generateBtn.disabled = !canGenerate;
   dom.generateBtn.classList.toggle('is-busy', busy);
   dom.generateLabel.textContent = busy
-    ? (phase === 'engine' ? '加载引擎中…' : '生成中…')
-    : (state.hasResult ? '重新生成视频' : '生成视频');
+    ? t(phase === 'engine' ? 'action.loadingEngine' : 'action.generating')
+    : t(state.hasResult ? 'action.regenerate' : 'action.generate');
 
   dom.statusSpinner.hidden = !busy;
   dom.progressWrap.hidden = !(busy || phase === 'done');
@@ -2379,12 +2915,12 @@ function renderActionUI() {
   }
 }
 
-function setProgress(pct, text) {
+function setProgress(pct, key, vars) {
   const v = Math.min(100, Math.max(0, Math.round(pct)));
   dom.progressBar.style.width = `${v}%`;
   dom.progressWrap.setAttribute('aria-valuenow', String(v));
   dom.progressPct.textContent = `${v}%`;
-  if (text) setStatus(text);
+  if (key) setStatus(key, vars);
 }
 
 /* ============================================================
@@ -2420,15 +2956,20 @@ let currentWorkerBlobUrl = null;   // 当前 CDN 对应的内联 worker Blob URL
 let workerPatchInstalled = false;
 let workerErrorHandler = null;     // 当前加载尝试的 worker 错误回调（用于快速失败）
 
-function setEngineUI(status, text) {
+let engineKey = null;
+let engineVars = null;
+const ENGINE_DEFAULT_KEY = { idle: 'engine.idle', loading: 'engine.loading', ready: 'engine.ready', error: 'engine.error' };
+
+function setEngineUI(status, key, vars) {
   engineStatus = status;
-  dom.enginePill.dataset.state = status;
-  dom.engineText.textContent = text || ({
-    idle: 'FFmpeg 引擎：未加载',
-    loading: 'FFmpeg 引擎：加载中…',
-    ready: 'FFmpeg 引擎：已就绪',
-    error: 'FFmpeg 引擎：加载失败',
-  })[status] || 'FFmpeg 引擎：未加载';
+  engineKey = key || ENGINE_DEFAULT_KEY[status] || 'engine.idle';
+  engineVars = vars || null;
+  renderEngineUI();
+}
+/** 引擎状态胶囊文案（语言切换后也会重绘） */
+function renderEngineUI() {
+  dom.enginePill.dataset.state = engineStatus;
+  dom.engineText.textContent = t(engineKey || ENGINE_DEFAULT_KEY[engineStatus] || 'engine.idle', engineVars);
 }
 
 function withTimeout(promise, ms, message) {
@@ -2473,11 +3014,11 @@ function installWorkerPatch() {
         // worker 脚本加载失败 / 无法解析时浏览器只会派发 error 事件，
         // FFmpeg 类的 load() 不会 reject，这里主动通知以便快速失败并切换 CDN
         this.addEventListener('error', (ev) => {
-          const msg = (ev && ev.message) || 'worker 脚本加载失败（可能是 file:// 或网络限制）';
+          const msg = (ev && ev.message) || t('engine.workerLoadError');
           if (typeof workerErrorHandler === 'function') workerErrorHandler(msg);
         });
         this.addEventListener('messageerror', () => {
-          if (typeof workerErrorHandler === 'function') workerErrorHandler('worker 消息反序列化失败');
+          if (typeof workerErrorHandler === 'function') workerErrorHandler(t('engine.workerMessageError'));
         });
       }
     }
@@ -2487,7 +3028,7 @@ function installWorkerPatch() {
 
 /** 从指定 CDN 创建并加载引擎实例 */
 async function createEngineFromSource(src) {
-  setStatus('正在加载 FFmpeg 引擎（首次加载约需 10~30 秒）…');
+  setStatus('status.engineLoad');
   setEngineUI('loading');
 
   const workerBlob = await buildInlinedWorkerBlob(src.ffmpegBase);
@@ -2510,12 +3051,12 @@ async function createEngineFromSource(src) {
   let rejectWorkerError = null;
   const workerErrorPromise = new Promise((_, reject) => { rejectWorkerError = reject; });
   workerErrorHandler = (msg) => {
-    if (rejectWorkerError) rejectWorkerError(new Error(`Worker 启动失败：${msg}`));
+    if (rejectWorkerError) rejectWorkerError(ierr('engine.workerStartFail', { msg }));
   };
   try {
     await withTimeout(
       Promise.race([instance.load({ coreURL, wasmURL }), workerErrorPromise]),
-      90000, 'FFmpeg 引擎加载超时，请检查网络后重试'
+      90000, t('engine.loadTimeout')
     );
   } catch (err) {
     try { instance.terminate(); } catch (e) {}
@@ -2549,8 +3090,8 @@ function loadEngine() {
       }
     }
     setEngineUI('error');
-    const reason = lastError && lastError.message ? lastError.message : '网络异常';
-    throw new Error(`FFmpeg 引擎加载失败：${reason}`);
+    const reason = lastError && lastError.message ? errText(lastError) : t('engine.networkError');
+    throw ierr('engine.loadFail', { reason });
   })();
   engineLoadingPromise.then(
     () => { engineLoadingPromise = null; },
@@ -2564,7 +3105,7 @@ function resetEngine() {
   if (ffmpeg) { try { ffmpeg.terminate(); } catch (e) {} }
   ffmpeg = null;
   ffmpegLoaded = false;
-  setEngineUI('idle', 'FFmpeg 引擎：待重新加载');
+  setEngineUI('idle', 'engine.reloading');
 }
 
 /** 编码进度：优先用回调里的 time（微秒）除以总时长，其次才用 progress */
@@ -2581,7 +3122,7 @@ function handleEngineProgress(data) {
   const pct = Math.min(99, Math.max(1, Math.round(ratio * 100)));
   if (pct === state.lastPct) return;     // 百分比未变化时不重复刷新 DOM
   state.lastPct = pct;
-  setProgress(pct, `正在编码视频… ${pct}%`);
+  setProgress(pct, 'status.encodingPct', { pct });
 }
 
 /* ============================================================
@@ -2619,11 +3160,11 @@ async function renderScaledImage(imgEl, cw, ch) {
   canvas.width = cw;
   canvas.height = ch;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('当前浏览器不支持 Canvas 2D，无法处理图片');
+  if (!ctx) throw ierr('err.canvas2d');
   try {
     draw(ctx);
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('图片过大，画布导出失败，请降低输出分辨率后重试');
+    if (!blob) throw ierr('err.canvasTooLarge');
     return blob;
   } finally {
     canvas.width = 0;
@@ -2708,45 +3249,38 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function explainError(err) {
-  const raw = String(err && err.message ? err.message : err);
+  const raw = errText(err);
+  const key = err && typeof err === 'object' && err.i18nKey ? err.i18nKey : '';
   if (/abort|RuntimeError|out of memory|OOM|memory access|alloc|unreachable|index out of bounds/i.test(raw)) {
-    return {
-      short: '内存不足或引擎异常',
-      detail: 'FFmpeg 引擎可能因内存不足而中止。请尝试：调小「限制最大宽度/高度」、使用尺寸更小的图片，或换到桌面端 Chrome 重试。',
-      engineBroken: true,
-    };
+    return { shortKey: 'err.memShort', detailKey: 'err.memDetail', engineBroken: true, err };
   }
-  if (/引擎加载失败|加载超时|Worker|Failed to fetch|NetworkError|Load failed|HTTP \d+|import|Failed to load/i.test(raw)) {
-    return {
-      short: 'FFmpeg 引擎加载失败',
-      detail: `${raw}。请检查网络连接后重试；若仍失败，可更换网络环境，或使用桌面端 Chrome / Edge 打开本页面。`,
-      engineBroken: true,
-    };
+  if (/^engine\.(loadFail|loadTimeout|workerStartFail|unavailable|workerLoadError|workerMessageError)$/.test(key) ||
+      /引擎加载失败|加载超时|Worker|Failed to fetch|NetworkError|Load failed|HTTP \d+|import|Failed to load|Engine load failed|Engine failed to load|timed out/i.test(raw)) {
+    return { shortKey: 'err.engineShort', detailKey: 'err.engineDetail', engineBroken: true, err };
   }
   if (/ffmpeg exited|code \d+/i.test(raw)) {
-    return {
-      short: '视频编码失败',
-      detail: `编码过程返回错误（${raw}）。可尝试降低输出分辨率、缩短停顿时间，或减少图片高度后重试。`,
-      engineBroken: false,
-    };
+    return { shortKey: 'err.encodeShort', detailKey: 'err.encodeDetail', engineBroken: false, err };
   }
-  return {
-    short: '生成失败',
-    detail: `发生未知错误：${raw}。请重试，或降低分辨率后再试。`,
-    engineBroken: false,
-  };
+  return { shortKey: 'err.genericShort', detailKey: 'err.genericDetail', engineBroken: false, err };
+}
+
+/** 渲染错误详情（语言切换后重新翻译模板） */
+function renderErrorText() {
+  const info = state.error;
+  if (!info) return;
+  dom.errorText.textContent = t(info.detailKey, { raw: errText(info.err) });
 }
 
 async function generate() {
   if (state.generating) return;
   if (!state.wasmOk) {
-    toast('当前浏览器不支持 WebAssembly，请更换 Chrome / Safari / Edge 最新版');
+    toast('toast.noWasm');
     return;
   }
   const img = state.img;
   const plan = computePlan(readParams(), img);
   if (!img || !plan.valid) {
-    toast(!img ? '请先导入一张图片' : '当前参数无效，请检查输入');
+    toast(!img ? 'toast.needImage' : 'toast.invalidParams');
     return;
   }
   state.plan = plan;
@@ -2763,23 +3297,23 @@ async function generate() {
 
   try {
     // ---- 阶段 1：Canvas 预缩放 ----
-    setPhase('prepare', '正在预处理图片（Canvas 预缩放）…');
+    setPhase('prepare', 'status.prepare');
     setProgress(4);
     const pngBlob = await renderScaledImage(img.el, plan.canvasW, plan.canvasH);
     if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
-    setProgress(12, '图片预处理完成');
+    setProgress(12, 'status.prepareDone');
 
     // ---- 阶段 2：加载 FFmpeg 引擎（已加载则跳过）----
     if (!ffmpegLoaded || !ffmpeg) {
-      setPhase('engine', '正在加载 FFmpeg 引擎（首次加载约需 10~30 秒）…');
+      setPhase('engine', 'status.engineLoad');
       await loadEngine();
       if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
     }
     const ff = ffmpeg;
-    if (!ff) throw new Error('FFmpeg 引擎不可用');
+    if (!ff) throw ierr('engine.unavailable');
 
     // ---- 阶段 3：写入虚拟文件系统 ----
-    setPhase('prepare', '正在写入图片到虚拟文件系统…');
+    setPhase('prepare', 'status.writeFs');
     setProgress(14);
     const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
     await ff.writeFile(inputName, pngBytes);
@@ -2789,24 +3323,26 @@ async function generate() {
     const args = buildFFmpegArgs(plan, inputName, outputName);
     if (DEBUG) console.info('[LongPicToVideo] ffmpeg ' + args.map((a) => (/[\s,]/.test(a) ? `"${a}"` : a)).join(' '));
     state.lastPct = -1;
-    setPhase('encoding', '正在编码视频… 0%');
+    setPhase('encoding', 'status.encoding0');
     setProgress(1);
     const code = await ff.exec(args);
     if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
     if (typeof code === 'number' && code !== 0) throw new Error(`ffmpeg exited with code ${code}`);
 
     // ---- 阶段 5：读取结果 ----
-    setPhase('finalize', '正在读取并封装 MP4…');
+    setPhase('finalize', 'status.finalize');
     setProgress(99);
     const data = await ff.readFile(outputName);
     if (state.cancelled || runId !== runSeq) throw ERR_CANCELLED;
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data || []);
-    if (!bytes.length) throw new Error('生成的视频为空，请降低分辨率后重试');
+    if (!bytes.length) throw ierr('err.emptyVideo');
     const videoBlob = new Blob([bytes.buffer], { type: 'video/mp4' });
 
     showResult(videoBlob, plan);
     setProgress(100);
-    setPhase('done', `生成完成 · ${plan.vw}×${plan.vh} · ${plan.total.toFixed(2)} 秒 · ${formatBytes(videoBlob.size)}`);
+    setPhase('done', 'status.done', {
+      vw: plan.vw, vh: plan.vh, total: plan.total.toFixed(2), size: formatBytes(videoBlob.size),
+    });
   } catch (err) {
     // 取消 / 被新任务取代：静默退出
     if (runId !== runSeq || state.cancelled || err === ERR_CANCELLED ||
@@ -2816,8 +3352,9 @@ async function generate() {
     console.error('[LongPicToVideo] 生成失败', err);
     const info = explainError(err);
     if (info.engineBroken) resetEngine();
-    setPhase('error', info.short);
-    dom.errorText.textContent = info.detail;
+    state.error = info;
+    setPhase('error', info.shortKey);
+    renderErrorText();
   } finally {
     if (runId === runSeq) {
       state.generating = false;
@@ -2843,18 +3380,18 @@ function cancelGeneration() {
     try { ffmpeg.terminate(); } catch (e) {}
     ffmpeg = null;
     ffmpegLoaded = false;
-    setEngineUI('idle', 'FFmpeg 引擎：待重新加载');
+    setEngineUI('idle', 'engine.reloading');
   }
   releaseWakeLock();
   setProgress(0);
-  setPhase('idle', loadingEngine ? '已取消（引擎仍在后台加载，完成后可重新生成）' : '已取消生成');
+  setPhase('idle', loadingEngine ? 'status.cancelledEngine' : 'status.cancelled');
 }
 
 dom.generateBtn.addEventListener('click', generate);
 dom.cancelBtn.addEventListener('click', cancelGeneration);
 dom.retryBtn.addEventListener('click', () => {
   if (state.generating) return;
-  setPhase('idle', '准备重试…');
+  setPhase('idle', 'status.retrying');
   generate();
 });
 
@@ -2881,6 +3418,10 @@ function showResult(blob, plan) {
 
   const filename = makeFilename();
   state.resultFile = new File([blob], filename, { type: 'video/mp4' });
+  state.resultInfo = {
+    filename, vw: plan.vw, vh: plan.vh,
+    total: plan.total.toFixed(2), fps: plan.fps, size: formatBytes(blob.size),
+  };
 
   dom.resultVideo.src = state.resultUrl;
   try { dom.resultVideo.load(); } catch (e) {}
@@ -2895,9 +3436,7 @@ function showResult(blob, plan) {
     } catch (e) { canShare = false; }
     dom.shareBtn.hidden = !canShare;
     dom.downloadHint.hidden = false;
-    dom.downloadHint.textContent = canShare
-      ? 'iPhone / iPad：请长按上方视频选择「存储到照片」，或点击「分享视频」保存到相册 / 文件。'
-      : 'iPhone / iPad：请长按上方视频，选择「存储到照片」即可保存到相册。';
+    state.resultHintKey = canShare ? 'result.hintIosShare' : 'result.hintIos';
   } else {
     // ---- 桌面 / Android：<a download> ----
     dom.downloadLink.hidden = false;
@@ -2905,13 +3444,9 @@ function showResult(blob, plan) {
     dom.downloadLink.download = filename;
     dom.shareBtn.hidden = true;
     dom.downloadHint.hidden = false;
-    if (platform.inApp) {
-      dom.downloadHint.textContent = '检测到微信 / QQ 内置浏览器，下载可能受限：请点击右上角「…」选择「在浏览器打开」后再下载。';
-    } else if (platform.isAndroid) {
-      dom.downloadHint.textContent = '若点击下载没有反应，请改用系统浏览器打开本页面，或长按视频保存。';
-    } else {
-      dom.downloadHint.textContent = '点击「下载 MP4」即可保存；若未弹出保存框，请在视频上右键选择「视频另存为」。';
-    }
+    state.resultHintKey = platform.inApp
+      ? 'result.hintInApp'
+      : (platform.isAndroid ? 'result.hintAndroid' : 'result.hintDesktop');
   }
   dom.resultActions.hidden = dom.downloadLink.hidden && dom.shareBtn.hidden;
 
@@ -2919,8 +3454,7 @@ function showResult(blob, plan) {
   dom.resultBody.hidden = false;
   dom.resultCard.classList.add('has-result');
   dom.resultMeta.hidden = false;
-  dom.resultMeta.textContent = `${plan.vw}×${plan.vh} · ${plan.total.toFixed(2)}s`;
-  dom.resultFileLine.textContent = `${filename} · ${plan.vw}×${plan.vh} · ${plan.total.toFixed(2)} 秒 · ${plan.fps} fps · ${formatBytes(blob.size)}`;
+  renderResultTexts();
 
   // 移动端：结果在页面下方，生成完成后滚动到结果卡片
   if (window.matchMedia('(max-width: 1023.98px)').matches) {
@@ -2941,6 +3475,8 @@ function clearResult() {
   }
   state.resultBlob = null;
   state.resultFile = null;
+  state.resultInfo = null;
+  state.resultHintKey = '';
   dom.resultBody.hidden = true;
   dom.resultEmpty.hidden = false;
   dom.resultMeta.hidden = true;
@@ -2952,7 +3488,7 @@ function clearResult() {
   dom.shareBtn.hidden = true;
   dom.downloadHint.hidden = true;
   if (hadResult && state.phase === 'done' && !state.generating) {
-    setPhase('idle', '已清空上次结果');
+    setPhase('idle', 'status.cleared');
   }
 }
 
@@ -2961,11 +3497,20 @@ dom.shareBtn.addEventListener('click', async () => {
   const file = state.resultFile;
   if (!file) return;
   try {
-    await navigator.share({ files: [file], title: '长图滚动视频', text: '由长图滚动视频生成器导出' });
+    await navigator.share({ files: [file], title: t('share.title'), text: t('share.text') });
   } catch (err) {
-    if (!err || err.name !== 'AbortError') toast('分享未完成，可长按视频保存到相册');
+    if (!err || err.name !== 'AbortError') toast('toast.shareFail');
   }
 });
+
+/** 结果区的元信息、文件行与保存提示（语言切换后重绘） */
+function renderResultTexts() {
+  const info = state.resultInfo;
+  if (!info) return;
+  dom.resultMeta.textContent = `${info.vw}×${info.vh} · ${info.total}s`;
+  dom.resultFileLine.textContent = t('result.fileLine', info);
+  if (state.resultHintKey) dom.downloadHint.textContent = t(state.resultHintKey);
+}
 
 /* ============================================================
  * 13. 键盘快捷键 / 兼容性检查 / 初始化
@@ -2987,7 +3532,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (state.generating) return;
     if (state.plan && state.plan.valid && state.img) generate();
-    else if (!state.img) toast('请先导入一张图片');
+    else if (!state.img) toast('toast.needImage');
   }
 });
 
@@ -2997,17 +3542,26 @@ function checkCompat() {
     typeof Worker === 'function' && typeof Blob === 'function' && typeof URL === 'function';
   if (!ok) {
     state.wasmOk = false;
-    dom.compatBanner.hidden = false;
-    dom.compatBanner.textContent = '当前浏览器不支持 WebAssembly 或 Web Worker，无法运行 FFmpeg 引擎。请更换 Chrome / Safari / Edge 最新版后重试。';
-    setEngineUI('error', 'FFmpeg 引擎：浏览器不支持');
+    state.compatKey = 'compat.noWasm';
+    state.compatNotice = false;
+    renderCompat();
+    setEngineUI('error', 'engine.unsupported');
     return;
   }
   // 以 file:// 直接打开时，部分浏览器会限制模块 Worker / 跨域请求，导致 FFmpeg 引擎无法加载
   if (location.protocol === 'file:') {
-    dom.compatBanner.hidden = false;
-    dom.compatBanner.classList.add('notice');
-    dom.compatBanner.textContent = '检测到当前以 file:// 方式直接打开文件：部分浏览器会限制 Worker 或跨域请求，可能导致 FFmpeg 引擎加载失败。建议在该文件所在目录执行 python3 -m http.server 8080，然后访问 http://localhost:8080/ 。';
+    state.compatKey = 'compat.file';
+    state.compatNotice = true;
+    renderCompat();
   }
+}
+
+/** 顶部兼容性提示（语言切换后重绘） */
+function renderCompat() {
+  if (!state.compatKey) return;
+  dom.compatBanner.hidden = false;
+  dom.compatBanner.classList.toggle('notice', !!state.compatNotice);
+  dom.compatBanner.textContent = t(state.compatKey);
 }
 
 /** 移动端吸底操作栏高度同步，避免遮挡页面底部内容与 Toast */
@@ -3023,24 +3577,61 @@ function observeActionBar() {
   ro.observe(dom.actionCard);
 }
 
+/** 预览区标题、提示与空状态文案（随语言与输入方式变化） */
+function renderPreviewTexts() {
+  dom.previewSub.textContent = state.img
+    ? t('preview.imported', { name: state.img.name || t('file.pastedName') })
+    : t('preview.sub');
+  dom.previewHint.textContent = isTouch ? t('preview.hintTouch') : t('preview.hintDesktop');
+  $('emptyDesc').textContent = isTouch ? t('empty.descTouch') : t('empty.desc');
+  $('emptyTip').textContent = isTouch ? t('empty.tipTouch') : t('empty.tip');
+}
+
+/** 切换语言后重绘所有动态文案（不重算参数、不中断任务） */
+function refreshTexts() {
+  applyStaticI18n();
+  renderPreviewTexts();
+  renderPlayButton();
+  renderCompat();
+  renderEngineUI();
+  const params = readParams();
+  updateControlsUI(params, state.plan);
+  renderCalc(state.plan, params);
+  renderStatusText();
+  renderActionUI();
+  renderResultTexts();
+  renderErrorText();
+  renderToastText();
+}
+
+function setLanguage(next) {
+  next = next === 'en' ? 'en' : 'zh';
+  if (next === lang) return;
+  lang = next;
+  try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* 忽略存储失败 */ }
+  refreshTexts();
+}
+
 function init() {
+  applyStaticI18n();
+
+  // 语言切换按钮（中文 / English）
+  document.querySelectorAll('.lang-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+  });
+
   checkCompat();
 
   // 触屏设备自动收紧默认上限：720；桌面默认 1080
   dom.limitInput.value = String(DEFAULT_LIMIT);
 
-  // 预览 / 空状态提示按输入方式切换文案
-  dom.previewHint.textContent = isTouch
-    ? '单指滑动 · 双指捏合缩放 · 双击恢复适应'
-    : '滚轮滚动长图 · 拖拽平移 · Ctrl / ⌘ + 滚轮缩放 · 双击恢复适应';
-  if (isTouch) {
-    $('emptyDesc').textContent = '点击下方按钮选择相册图片，或直接拍照导入';
-    $('emptyTip').textContent = 'HEIC / AVIF 格式需先转为 JPG / PNG；图片仅在本机处理';
-  }
+  // 预览 / 空状态提示按输入方式与语言渲染
+  renderPreviewTexts();
+  renderPlayButton();
 
   observeActionBar();
   recompute();
-  setPhase('idle', '导入图片后即可生成');
+  setPhase('idle', 'status.readyNoImage');
   setEngineUI('idle');
 }
 

@@ -1,5 +1,5 @@
 # Go-Tools
-[中文](./README_CN.md) | English
+[中文](./README.md) | English
 
 A continuously updated collection of practical everyday tools, covering audio spectrum videos, image stitching, long-image scrolling videos, video format conversion, and more. Files are processed locally; no backend service is required.
 

@@ -137,6 +137,45 @@
   }
   .privacy-badge svg { width: 15px; height: 15px; color: var(--success); }
 
+  /* 顶部右侧操作区：语言切换 + 隐私徽标 */
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+  }
+  /* 语言切换开关（中文 / English） */
+  .lang-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+    padding: 3px;
+    border-radius: 999px;
+    background: #eef2f8;
+    border: 1px solid var(--line);
+  }
+  .lang-btn {
+    min-height: 30px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #5b6b82;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background .18s, color .18s, box-shadow .18s;
+  }
+  .lang-btn:hover { color: #24324a; }
+  .lang-btn.is-active {
+    background: #fff;
+    color: var(--accent);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .10), 0 0 0 1px rgba(63, 91, 246, .08);
+  }
+  .lang-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
   /* ============================================================
      主工作区：桌面端三栏，平板两栏，手机单栏
      ============================================================ */
@@ -1051,6 +1090,8 @@
     .brand-mark svg { width: 21px; height: 21px; }
     .brand-text h1 { font-size: 17px; }
     .brand-text p { display: none; }
+    .header-actions { gap: 6px; }
+    .lang-btn { min-height: 34px; padding: 0 10px; }
     .privacy-badge { padding: 6px 9px; gap: 4px; font-size: 11px; }
     .privacy-badge svg { width: 13px; height: 13px; }
 
@@ -1108,9 +1149,24 @@
     .toast { bottom: calc(16px + env(safe-area-inset-bottom)); font-size: 13px; }
   }
 
+  /* 窄屏头部：隐私徽标只保留锁形图标，文字视觉隐藏但读屏仍可读取，避免与语言开关挤压 */
+  @media (max-width: 560px) {
+    .privacy-badge { position: relative; padding: 6px 7px; }
+    .privacy-badge span {
+      position: absolute;
+      width: 1px; height: 1px;
+      padding: 0; margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  }
+
   @media (max-width: 380px) {
     .brand-text h1 { font-size: 16px; }
-    .privacy-badge { font-size: 10px; padding: 5px 8px; }
+    .privacy-badge { display: none; }
+    .lang-btn { min-height: 32px; padding: 0 8px; }
     .controls { padding-left: 14px; padding-right: 14px; }
     .panel-head { padding-left: 13px; padding-right: 10px; }
     .item-thumb { width: 44px; height: 44px; }
@@ -1240,64 +1296,71 @@
       <svg viewBox="0 0 24 24"><use href="#i-logo"></use></svg>
     </div>
     <div class="brand-text">
-      <h1>长图拼接</h1>
-      <p>多张图片，一次拼成完整长图</p>
+      <h1 data-i18n="brand.title">长图拼接</h1>
+      <p data-i18n="brand.sub">多张图片，一次拼成完整长图</p>
     </div>
   </div>
-  <div class="privacy-badge" title="所有图片仅在当前浏览器中处理，不会上传到任何服务器">
-    <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
-    <span>本地处理 · 图片不上传</span>
+  <div class="header-actions">
+    <!-- 语言切换开关：两个按钮各自用本语言书写，任何界面语言下都能一眼认出，不参与 data-i18n 翻译 -->
+    <div class="lang-switch" id="langSwitch" role="group" data-i18n-aria-label="lang.group" aria-label="界面语言">
+      <button type="button" class="lang-btn is-active" data-lang="zh" aria-pressed="true" lang="zh-CN">中文</button>
+      <button type="button" class="lang-btn" data-lang="en" aria-pressed="false" lang="en">EN</button>
+    </div>
+    <div class="privacy-badge" data-i18n-title="privacy.title" title="所有图片仅在当前浏览器中处理，不会上传到任何服务器">
+      <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+      <span data-i18n="privacy.text">本地处理 · 图片不上传</span>
+    </div>
   </div>
 </header>
 
 <main class="workspace" id="workspace">
 
   <!-- ============================ 左侧控制区 ============================ -->
-  <aside class="panel controls" id="controlsPanel" aria-label="拼接设置">
+  <aside class="panel controls" id="controlsPanel" data-i18n-aria-label="controls.aria" aria-label="拼接设置">
 
     <!-- 1. 导入 -->
     <section class="control-section">
-      <h2 class="section-title"><span class="step-no">1</span>导入图片</h2>
-      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="点击选择图片，或将图片拖拽到此处">
+      <h2 class="section-title"><span class="step-no">1</span><span data-i18n="sec.import">导入图片</span></h2>
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" data-i18n-aria-label="drop.aria" aria-label="点击选择图片，或将图片拖拽到此处">
         <span class="dropzone-icon" aria-hidden="true">
           <svg class="icon"><use href="#i-upload"></use></svg>
         </span>
-        <span class="dropzone-main" id="dropMain">点击选择图片，或拖拽到此处</span>
-        <span class="dropzone-sub" id="dropSub">支持 JPG、PNG、WebP、GIF 等格式，可多选</span>
+        <span class="dropzone-main" id="dropMain" data-i18n="drop.main">点击选择图片，或拖拽到此处</span>
+        <span class="dropzone-sub" id="dropSub" data-i18n="drop.sub">支持 JPG、PNG、WebP、GIF 等格式，可多选</span>
       </div>
       <div class="import-foot">
-        <span id="importSummary" aria-live="polite">还没有导入图片</span>
-        <span class="local-tip">仅在本机读取</span>
+        <span id="importSummary" aria-live="polite" data-i18n="import.empty">还没有导入图片</span>
+        <span class="local-tip" data-i18n="import.local">仅在本机读取</span>
       </div>
     </section>
 
     <!-- 2. 方向 -->
     <section class="control-section">
-      <h2 class="section-title"><span class="step-no">2</span>拼接方向</h2>
-      <div class="segmented" id="directionGroup" role="group" aria-label="拼接方向">
+      <h2 class="section-title"><span class="step-no">2</span><span data-i18n="sec.direction">拼接方向</span></h2>
+      <div class="segmented" id="directionGroup" role="group" data-i18n-aria-label="sec.direction" aria-label="拼接方向">
         <button type="button" class="seg-btn is-active" data-direction="vertical" aria-pressed="true">
           <svg class="icon" aria-hidden="true"><use href="#i-vertical"></use></svg>
-          <span>纵向长图</span>
+          <span data-i18n="direction.vertical">纵向长图</span>
         </button>
         <button type="button" class="seg-btn" data-direction="horizontal" aria-pressed="false">
           <svg class="icon" aria-hidden="true"><use href="#i-horizontal"></use></svg>
-          <span>横向长图</span>
+          <span data-i18n="direction.horizontal">横向长图</span>
         </button>
       </div>
     </section>
 
     <!-- 3. 尺寸与排版 -->
     <section class="control-section">
-      <h2 class="section-title"><span class="step-no">3</span>尺寸与排版</h2>
+      <h2 class="section-title"><span class="step-no">3</span><span data-i18n="sec.layout">尺寸与排版</span></h2>
 
       <div class="field">
         <div class="field-head">
           <label for="targetInput" id="targetLabel">目标宽度</label>
-          <span class="field-opt">可选 · 留空自动</span>
+          <span class="field-opt" data-i18n="target.optional">可选 · 留空自动</span>
         </div>
         <div class="input-affix">
           <input id="targetInput" type="number" inputmode="numeric" min="1" max="20000" step="1"
-                 placeholder="自动" autocomplete="off" enterkeyhint="done" aria-describedby="targetHint">
+                 placeholder="自动" data-i18n-placeholder="target.placeholder" autocomplete="off" enterkeyhint="done" aria-describedby="targetHint">
           <span>px</span>
         </div>
         <p class="field-hint" id="targetHint">留空则统一为图片中的最大宽度</p>
@@ -1305,49 +1368,49 @@
 
       <div class="field">
         <div class="field-head">
-          <label for="gapNumber">图片间距</label>
+          <label for="gapNumber" data-i18n="gap.label">图片间距</label>
           <div class="mini-input">
             <input id="gapNumber" type="number" inputmode="numeric" min="0" max="300" step="1" value="0"
-                   autocomplete="off" aria-label="图片间距数值（像素）">
+                   autocomplete="off" data-i18n-aria-label="gap.numberAria" aria-label="图片间距数值（像素）">
             <span>px</span>
           </div>
         </div>
-        <input type="range" id="gapRange" class="range" min="0" max="300" step="1" value="0" aria-label="图片间距滑块">
+        <input type="range" id="gapRange" class="range" min="0" max="300" step="1" value="0" data-i18n-aria-label="gap.rangeAria" aria-label="图片间距滑块">
       </div>
 
       <div class="field">
         <div class="field-head">
-          <label for="marginNumber">外边距</label>
+          <label for="marginNumber" data-i18n="margin.label">外边距</label>
           <div class="mini-input">
             <input id="marginNumber" type="number" inputmode="numeric" min="0" max="300" step="1" value="0"
-                   autocomplete="off" aria-label="外边距数值（像素）">
+                   autocomplete="off" data-i18n-aria-label="margin.numberAria" aria-label="外边距数值（像素）">
             <span>px</span>
           </div>
         </div>
-        <input type="range" id="marginRange" class="range" min="0" max="300" step="1" value="0" aria-label="外边距滑块">
+        <input type="range" id="marginRange" class="range" min="0" max="300" step="1" value="0" data-i18n-aria-label="margin.rangeAria" aria-label="外边距滑块">
       </div>
 
       <div class="field">
         <div class="field-head">
-          <label for="bgColor">背景色</label>
+          <label for="bgColor" data-i18n="bg.label">背景色</label>
         </div>
         <div class="color-row">
-          <input type="color" id="bgColor" class="color-picker" value="#ffffff" aria-label="选择背景颜色">
+          <input type="color" id="bgColor" class="color-picker" value="#ffffff" data-i18n-aria-label="bg.pickerAria" aria-label="选择背景颜色">
           <input type="text" id="bgHex" class="hex-input" value="#FFFFFF" maxlength="7" spellcheck="false"
-                 autocomplete="off" enterkeyhint="done" aria-label="背景色十六进制值，例如 #FFFFFF">
-          <div class="swatches" id="swatches" role="group" aria-label="常用背景色">
-            <button type="button" class="swatch" data-color="#ffffff" style="--sw:#ffffff" aria-label="白色背景" aria-pressed="false"></button>
-            <button type="button" class="swatch" data-color="#0f172a" style="--sw:#0f172a" aria-label="深墨色背景" aria-pressed="false"></button>
-            <button type="button" class="swatch" data-color="#e2e8f0" style="--sw:#e2e8f0" aria-label="浅灰背景" aria-pressed="false"></button>
-            <button type="button" class="swatch" data-color="#fdf6e3" style="--sw:#fdf6e3" aria-label="米白背景" aria-pressed="false"></button>
-            <button type="button" class="swatch" data-color="#dbeafe" style="--sw:#dbeafe" aria-label="浅蓝背景" aria-pressed="false"></button>
+                 autocomplete="off" enterkeyhint="done" data-i18n-aria-label="bg.hexAria" aria-label="背景色十六进制值，例如 #FFFFFF">
+          <div class="swatches" id="swatches" role="group" data-i18n-aria-label="bg.swatchesAria" aria-label="常用背景色">
+            <button type="button" class="swatch" data-color="#ffffff" style="--sw:#ffffff" data-i18n-aria-label="bg.swatch.white" aria-label="白色背景" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#0f172a" style="--sw:#0f172a" data-i18n-aria-label="bg.swatch.ink" aria-label="深墨色背景" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#e2e8f0" style="--sw:#e2e8f0" data-i18n-aria-label="bg.swatch.gray" aria-label="浅灰背景" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#fdf6e3" style="--sw:#fdf6e3" data-i18n-aria-label="bg.swatch.cream" aria-label="米白背景" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-color="#dbeafe" style="--sw:#dbeafe" data-i18n-aria-label="bg.swatch.blue" aria-label="浅蓝背景" aria-pressed="false"></button>
           </div>
         </div>
       </div>
 
       <div class="field">
         <div class="field-head">
-          <span class="field-label" id="alignLabel">对齐方式</span>
+          <span class="field-label" id="alignLabel" data-i18n="align.label">对齐方式</span>
         </div>
         <div class="segmented three" id="alignGroup" role="group" aria-labelledby="alignLabel">
           <button type="button" class="seg-btn" data-align="start" aria-pressed="false">
@@ -1368,29 +1431,29 @@
 
     <!-- 4. 导出 -->
     <section class="control-section">
-      <h2 class="section-title"><span class="step-no">4</span>导出设置</h2>
+      <h2 class="section-title"><span class="step-no">4</span><span data-i18n="sec.export">导出设置</span></h2>
 
-      <div class="segmented" id="formatGroup" role="group" aria-label="导出格式">
+      <div class="segmented" id="formatGroup" role="group" data-i18n-aria-label="format.aria" aria-label="导出格式">
         <button type="button" class="seg-btn is-active" data-format="png" aria-pressed="true">PNG</button>
         <button type="button" class="seg-btn" data-format="jpeg" aria-pressed="false">JPEG</button>
       </div>
 
       <div class="field quality-field" id="qualityField" hidden>
         <div class="field-head">
-          <label for="qualityRange">JPEG 质量</label>
+          <label for="qualityRange" data-i18n="quality.label">JPEG 质量</label>
           <output id="qualityValue" for="qualityRange">0.92</output>
         </div>
-        <input type="range" id="qualityRange" class="range" min="0.1" max="1" step="0.01" value="0.92" aria-label="JPEG 质量滑块">
-        <div class="range-scale"><span>体积更小</span><span>画质更高</span></div>
+        <input type="range" id="qualityRange" class="range" min="0.1" max="1" step="0.01" value="0.92" data-i18n-aria-label="quality.aria" aria-label="JPEG 质量滑块">
+        <div class="range-scale"><span data-i18n="quality.small">体积更小</span><span data-i18n="quality.high">画质更高</span></div>
       </div>
 
       <div class="export-summary" id="exportSummary" aria-live="polite">
         <div class="summary-row">
-          <span>最终导出尺寸</span>
+          <span data-i18n="summary.size">最终导出尺寸</span>
           <strong id="summarySize">-- × -- px</strong>
         </div>
         <div class="summary-row secondary">
-          <span>导出格式</span>
+          <span data-i18n="summary.format">导出格式</span>
           <span id="summaryFormat">PNG · 无损压缩</span>
         </div>
       </div>
@@ -1400,7 +1463,7 @@
       <div class="limit-warning" id="limitWarning" role="alert" hidden>
         <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
         <div>
-          <strong>导出尺寸超出安全范围</strong>
+          <strong data-i18n="limit.title">导出尺寸超出安全范围</strong>
           <p id="limitWarningText"></p>
         </div>
       </div>
@@ -1408,7 +1471,7 @@
       <button type="button" class="export-btn" id="exportBtn" disabled aria-busy="false">
         <span class="spinner" aria-hidden="true"></span>
         <svg class="icon export-icon" aria-hidden="true"><use href="#i-download"></use></svg>
-        <span id="exportBtnText">生成并下载长图</span>
+        <span id="exportBtnText" data-i18n="export.btn">生成并下载长图</span>
       </button>
     </section>
   </aside>
@@ -1417,27 +1480,27 @@
   <section class="panel list-panel" id="listPanel" aria-labelledby="listTitle">
     <header class="panel-head">
       <div class="panel-title-wrap">
-        <h2 class="panel-title" id="listTitle">图片列表</h2>
+        <h2 class="panel-title" id="listTitle" data-i18n="list.title">图片列表</h2>
         <span class="count-pill" id="listCount">0 张</span>
       </div>
       <div class="panel-actions">
-        <button type="button" class="btn btn-soft btn-sm" id="addBtn" title="继续添加图片">
+        <button type="button" class="btn btn-soft btn-sm" id="addBtn" data-i18n-title="list.addTitle" title="继续添加图片">
           <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
-          <span>添加</span>
+          <span data-i18n="list.add">添加</span>
         </button>
-        <button type="button" class="btn btn-ghost-danger btn-sm" id="clearBtn" title="清空全部图片" disabled>
+        <button type="button" class="btn btn-ghost-danger btn-sm" id="clearBtn" data-i18n-title="list.clearTitle" title="清空全部图片" disabled>
           <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
-          <span id="clearBtnText">清空</span>
+          <span id="clearBtnText" data-i18n="list.clear">清空</span>
         </button>
       </div>
     </header>
     <div class="list-body" id="listBody">
       <div class="empty-state list-empty" id="listEmpty">
         <span class="empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-image"></use></svg></span>
-        <strong>还没有图片</strong>
-        <p>导入后会显示在这里，可拖动或使用箭头调整顺序</p>
+        <strong data-i18n="list.emptyTitle">还没有图片</strong>
+        <p data-i18n="list.emptyText">导入后会显示在这里，可拖动或使用箭头调整顺序</p>
       </div>
-      <ul class="image-list" id="imageList" aria-label="已导入图片" hidden></ul>
+      <ul class="image-list" id="imageList" data-i18n-aria-label="list.aria" aria-label="已导入图片" hidden></ul>
       <p class="sr-only" id="listAnnouncer" aria-live="polite"></p>
     </div>
   </section>
@@ -1446,31 +1509,31 @@
   <section class="panel preview-panel" id="previewPanel" aria-labelledby="previewTitle">
     <header class="panel-head preview-head">
       <div class="panel-title-wrap">
-        <h2 class="panel-title" id="previewTitle">实时预览</h2>
-        <span class="size-pill is-muted" id="previewSizePill">等待导入</span>
+        <h2 class="panel-title" id="previewTitle" data-i18n="preview.title">实时预览</h2>
+        <span class="size-pill is-muted" id="previewSizePill" data-i18n="preview.waiting">等待导入</span>
       </div>
-      <span class="live-dot"><i aria-hidden="true"></i>自动更新</span>
+      <span class="live-dot"><i aria-hidden="true"></i><span data-i18n="preview.auto">自动更新</span></span>
     </header>
     <div class="stage-wrap">
-      <div class="preview-stage" id="previewStage" tabindex="0" aria-label="拼接效果预览，可滚动查看完整长图">
+      <div class="preview-stage" id="previewStage" tabindex="0" data-i18n-aria-label="preview.stageAria" aria-label="拼接效果预览，可滚动查看完整长图">
         <div class="empty-state preview-empty" id="previewEmpty">
           <span class="empty-art" aria-hidden="true"><svg class="icon"><use href="#i-image"></use></svg></span>
-          <strong id="previewEmptyTitle">等待添加图片</strong>
-          <p id="previewEmptyText">导入图片后，这里会实时显示拼接效果</p>
+          <strong id="previewEmptyTitle" data-i18n="preview.emptyTitle">等待添加图片</strong>
+          <p id="previewEmptyText" data-i18n="preview.emptyText">导入图片后，这里会实时显示拼接效果</p>
         </div>
         <div class="canvas-holder" id="canvasHolder" hidden>
-          <canvas id="previewCanvas" aria-label="拼接效果预览画布"></canvas>
+          <canvas id="previewCanvas" data-i18n-aria-label="preview.canvasIdle" aria-label="拼接效果预览画布"></canvas>
         </div>
       </div>
       <div class="stage-busy" id="stageBusy" hidden role="status" aria-live="polite">
         <span class="spinner" aria-hidden="true"></span>
-        <strong>正在合成高清长图…</strong>
-        <span>图片较大时可能需要几秒钟，请稍候</span>
+        <strong data-i18n="busy.title">正在合成高清长图…</strong>
+        <span data-i18n="busy.text">图片较大时可能需要几秒钟，请稍候</span>
       </div>
     </div>
     <footer class="preview-foot">
       <span class="scroll-hint" id="scrollHint">上下滚动查看完整长图</span>
-      <span>预览图经过缩放，清晰度以导出文件为准</span>
+      <span data-i18n="preview.scaleNote">预览图经过缩放，清晰度以导出文件为准</span>
     </footer>
   </section>
 </main>
@@ -1488,7 +1551,7 @@
 <div class="modal-backdrop" id="modalBackdrop" hidden>
   <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"
        aria-describedby="modalText" tabindex="-1" data-type="info">
-    <button type="button" class="icon-btn modal-close" id="modalClose" aria-label="关闭弹窗">
+    <button type="button" class="icon-btn modal-close" id="modalClose" data-i18n-aria-label="modal.close" aria-label="关闭弹窗">
       <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
     </button>
     <div class="modal-icon" aria-hidden="true">
@@ -1497,7 +1560,7 @@
     <h3 id="modalTitle"></h3>
     <p id="modalText"></p>
     <div class="modal-image-wrap" id="modalImageWrap" hidden>
-      <img id="modalImage" alt="导出的长图预览">
+      <img id="modalImage" data-i18n-alt="modal.imageAlt" alt="导出的长图预览">
     </div>
     <p id="modalHint" hidden></p>
     <div class="modal-actions" id="modalActions"></div>
@@ -1507,6 +1570,458 @@
 <script>
 (function () {
   'use strict';
+
+  /* ============================================================
+     多语言（简体中文 / English）
+     - 所有界面文案集中在下方的 I18N 字典里，中文与英文一一对应
+     - 静态节点用 data-i18n / data-i18n-aria-label / data-i18n-title /
+       data-i18n-placeholder / data-i18n-alt 标记，切换时统一由 applyLanguage() 写入
+     - 动态文案（列表、提示、弹窗、错误信息等）一律通过 t() / tCount() 取值
+     - 占位符写法：{name}，由 fmt() 替换；英文的单复数通过 `${key}_one` 提供
+     ============================================================ */
+  const LANG_STORAGE_KEY = 'longimage:lang';
+  const I18N = {
+    zh: {
+      /* 页面元信息与顶部栏 */
+      'meta.title': '长图拼接 · 本地图片拼接工具',
+      'meta.description': '本地图片拼接长图工具：支持纵向、横向拼接，实时预览，导出 PNG / JPEG，图片不上传。',
+      'brand.title': '长图拼接',
+      'brand.sub': '多张图片，一次拼成完整长图',
+      'privacy.text': '本地处理 · 图片不上传',
+      'privacy.title': '所有图片仅在当前浏览器中处理，不会上传到任何服务器',
+      'lang.group': '界面语言',
+      'lang.switched': '已切换为中文界面',
+
+      /* 控制区：标题与导入 */
+      'controls.aria': '拼接设置',
+      'sec.import': '导入图片',
+      'sec.direction': '拼接方向',
+      'sec.layout': '尺寸与排版',
+      'sec.export': '导出设置',
+      'drop.aria': '点击选择图片，或将图片拖拽到此处',
+      'drop.main': '点击选择图片，或拖拽到此处',
+      'drop.sub': '支持 JPG、PNG、WebP、GIF 等格式，可多选',
+      'drop.reading': '正在读取图片…',
+      'drop.processing': '正在处理 {cur} / {total}',
+      'import.empty': '还没有导入图片',
+      'import.count': '已导入 {n} 张图片',
+      'import.local': '仅在本机读取',
+
+      /* 拼接方向 */
+      'direction.vertical': '纵向长图',
+      'direction.horizontal': '横向长图',
+
+      /* 目标尺寸与排版 */
+      'target.width': '目标宽度',
+      'target.height': '目标高度',
+      'target.widthLower': '目标宽度',
+      'target.heightLower': '目标高度',
+      'target.optional': '可选 · 留空自动',
+      'target.placeholder': '自动',
+      'target.hintAuto': '留空则统一为图片中的最大{dim}',
+      'target.hintAutoWith': '留空则统一为图片中的最大{dim}（当前 {v} px）',
+      'dim.width': '宽度',
+      'dim.height': '高度',
+      'gap.label': '图片间距',
+      'gap.numberAria': '图片间距数值（像素）',
+      'gap.rangeAria': '图片间距滑块',
+      'margin.label': '外边距',
+      'margin.numberAria': '外边距数值（像素）',
+      'margin.rangeAria': '外边距滑块',
+      'bg.label': '背景色',
+      'bg.pickerAria': '选择背景颜色',
+      'bg.hexAria': '背景色十六进制值，例如 #FFFFFF',
+      'bg.swatchesAria': '常用背景色',
+      'bg.swatch.white': '白色背景',
+      'bg.swatch.ink': '深墨色背景',
+      'bg.swatch.gray': '浅灰背景',
+      'bg.swatch.cream': '米白背景',
+      'bg.swatch.blue': '浅蓝背景',
+      'align.label': '对齐方式',
+      'align.left': '左对齐',
+      'align.center': '居中',
+      'align.right': '右对齐',
+      'align.top': '顶部对齐',
+      'align.bottom': '底部对齐',
+
+      /* 导出设置与摘要 */
+      'format.aria': '导出格式',
+      'quality.label': 'JPEG 质量',
+      'quality.aria': 'JPEG 质量滑块',
+      'quality.small': '体积更小',
+      'quality.high': '画质更高',
+      'summary.size': '最终导出尺寸',
+      'summary.format': '导出格式',
+      'format.pngSummary': 'PNG · 无损压缩',
+      'format.jpegSummary': 'JPEG · 质量 {q}',
+      'limit.title': '导出尺寸超出安全范围',
+      'limit.note': '当前{device}安全上限：单边 ≤ {side} px，总像素 ≤ {mp} MP。超出时将禁止导出，避免浏览器崩溃。',
+      'device.mobile': '手机端',
+      'device.desktop': '桌面端',
+      'limits.tip': '当前设备安全上限：单边 ≤ {side} px，总像素 ≤ {mp} MP。',
+      'export.btn': '生成并下载长图',
+      'export.btnBusy': '正在生成…',
+      'export.failedTitle': '导出失败',
+      'export.titleNoImages': '请先添加图片',
+      'export.titleBusy': '正在生成，请稍候',
+      'export.titleImporting': '正在导入图片，请稍候',
+      'export.titleInvalid': '导出尺寸超出安全范围，请调整后重试',
+
+      /* 图片列表 */
+      'list.title': '图片列表',
+      'list.aria': '已导入图片',
+      'list.count': '{n} 张',
+      'list.add': '添加',
+      'list.addTitle': '继续添加图片',
+      'list.clear': '清空',
+      'list.clearTitle': '清空全部图片',
+      'list.clearArmed': '确认清空？',
+      'list.clearArmedTitle': '再次点击确认清空全部图片',
+      'list.emptyTitle': '还没有图片',
+      'list.emptyText': '导入后会显示在这里，可拖动或使用箭头调整顺序',
+      'item.dragTitle': '按住拖动排序',
+      'item.orderTitle': '当前顺序：第 {n} 张',
+      'item.dimsTitle': '原始尺寸：{w} × {h} px',
+      'item.moveUp': '上移「{name}」',
+      'item.moveDown': '下移「{name}」',
+      'item.remove': '删除「{name}」',
+
+      /* 读屏播报 */
+      'announce.moved': '已将「{name}」移到第 {pos} 位',
+      'announce.removed': '已移除「{name}」',
+      'announce.cleared': '已清空全部 {n} 张图片',
+      'announce.added': '已添加 {n} 张图片',
+      'announce.importFailed': '图片导入失败',
+      'announce.dirVertical': '已切换为纵向长图',
+      'announce.dirHorizontal': '已切换为横向长图',
+
+      /* 预览区 */
+      'preview.title': '实时预览',
+      'preview.waiting': '等待导入',
+      'preview.auto': '自动更新',
+      'preview.stageAria': '拼接效果预览，可滚动查看完整长图',
+      'preview.emptyTitle': '等待添加图片',
+      'preview.emptyText': '导入图片后，这里会实时显示拼接效果',
+      'preview.canvasAria': '拼接预览，共 {n} 张图片，导出尺寸 {w} 乘 {h} 像素',
+      'preview.canvasIdle': '拼接效果预览画布',
+      'preview.unavailableTitle': '预览暂时无法显示',
+      'preview.unavailableText': '图片尺寸可能过大，请降低目标尺寸或减少图片数量后重试',
+      'preview.scaleNote': '预览图经过缩放，清晰度以导出文件为准',
+      'scroll.vertical': '上下滚动查看完整长图',
+      'scroll.horizontal': '左右滚动查看完整长图',
+      'busy.title': '正在合成高清长图…',
+      'busy.text': '图片较大时可能需要几秒钟，请稍候',
+
+      /* 弹窗与导出成功引导 */
+      'modal.close': '关闭弹窗',
+      'modal.ok': '我知道了',
+      'modal.imageAlt': '导出的长图预览',
+      'modal.defaultImageAlt': '图片预览',
+      'success.title': '长图已生成',
+      'success.imageAlt': '导出的长图，可长按保存',
+      'success.hint': '长按图片可保存到相册 · 也可以点击“在新窗口打开”',
+      'success.openNewTab': '在新窗口打开',
+      'success.done': '完成',
+      'guide.iosAuto': '已尝试自动下载。如果没有保存到“相册”或“文件”，请长按下方图片，选择“存储到照片”，或在新窗口打开后保存。',
+      'guide.iosManual': '当前浏览器不支持直接下载，请长按下方图片选择“存储到照片”，或在新窗口打开后保存。',
+      'guide.auto': '已尝试自动下载。如果没有开始保存，请长按图片保存，或在新窗口打开图片后另存。',
+      'guide.manual': '当前浏览器不支持直接下载，请长按图片保存，或在新窗口打开图片后另存。',
+
+      /* Toast 提示 */
+      'toast.importBusy': '正在导入图片，请稍候…',
+      'toast.added': '已添加 {n} 张图片',
+      'toast.addedLarge': '已添加 {n} 张图片，其中 {large} 张像素较大，建议设置目标尺寸',
+      'toast.addedPrefix': '已添加 {n} 张，',
+      'toast.someFailed': '{failed} 张未能导入：{name}（{reason}）{more}',
+      'toast.etc': ' 等',
+      'toast.importError': '导入图片时出现异常，请重试',
+      'toast.noImages': '请先添加至少一张图片',
+      'toast.targetClamped': '目标尺寸最大支持 {max} px，已自动调整',
+      'toast.badColor': '颜色格式无效，请输入如 #FFFFFF 的十六进制颜色',
+      'toast.exported': '长图已生成，下载已开始',
+
+      /* 文件读取与内部错误原因 */
+      'file.untitled': '未命名文件',
+      'file.untitledImage': '未命名图片',
+      'err.timeout': '读取超时',
+      'err.noDims': '无法识别图片尺寸',
+      'err.decode': '当前浏览器无法解码该图片',
+      'err.notImage': '不是支持的图片格式',
+      'err.readFailed': '无法读取图片',
+      'err.outputFailed': '浏览器未能输出图片文件。',
+      'err.outputThrow': '浏览器输出图片时出错。',
+      'err.canvasContext': '无法创建画布上下文',
+      'err.canvasProbe': '画布创建后无法读取像素',
+      'err.canvasBlank': '画布创建后为空',
+      'err.imageNotReady': '图片尚未准备好',
+
+      /* 尺寸校验与导出失败说明 */
+      'validate.empty': '请先添加至少一张图片。',
+      'validate.invalid': '计算出的导出尺寸无效，请检查目标尺寸。',
+      'validate.sep': '、',
+      'reason.width': '宽度 {v} px',
+      'reason.height': '高度 {v} px',
+      'validate.overSide': '{parts} 超过单边上限 {max} px。',
+      'validate.overArea': '总像素约 {mp} MP，超过 {max} MP 的安全上限。',
+      'advice.limit': '请降低{target}、减少图片数量，或换用尺寸更小的图片后重试。',
+      'exportErr.security': '浏览器出于安全限制阻止了图片导出。\n\n请将图片保存到本机后重新导入，或更换图片格式后再试。',
+      'exportErr.canvas': '浏览器无法创建 {dims} 的画布，通常是因为导出尺寸过大或内存不足。\n\n请降低{target}或减少图片数量后重试。{limits}',
+      'exportErr.blob': '画布已合成，但浏览器未能输出图片文件，可能是内存不足导致的。\n\n请降低{target}、减少图片数量，或改用 JPEG 格式后重试。{limits}',
+      'exportErr.notReady': '有图片尚未加载完成，请稍后重试。',
+      'exportErr.throw': '浏览器在输出图片时出错{detail}。\n\n请降低{target}或减少图片数量后重试。{limits}',
+      'exportErr.generic': '生成图片时发生错误{detail}。\n\n请降低{target}或减少图片数量后重试；如果问题持续出现，可尝试更换浏览器或改用 JPEG 格式。',
+      'wrap.paren': '（{x}）'
+    },
+
+    en: {
+      /* Page meta & header */
+      'meta.title': 'Stitch Images · Local long-image tool',
+      'meta.description': 'Local long-image stitcher: vertical or horizontal stitching, live preview, PNG / JPEG export. Images are never uploaded.',
+      'brand.title': 'Stitch Images',
+      'brand.sub': 'Combine multiple images into one long image',
+      'privacy.text': 'Processed locally · Never uploaded',
+      'privacy.title': 'All images are processed in this browser and never uploaded to any server',
+      'lang.group': 'Language',
+      'lang.switched': 'Language switched to English',
+
+      /* Controls: headings & import */
+      'controls.aria': 'Stitch settings',
+      'sec.import': 'Add images',
+      'sec.direction': 'Direction',
+      'sec.layout': 'Size & layout',
+      'sec.export': 'Export',
+      'drop.aria': 'Click to choose images, or drag and drop them here',
+      'drop.main': 'Click to choose images, or drop them here',
+      'drop.sub': 'JPG, PNG, WebP, GIF and more · multiple files',
+      'drop.reading': 'Reading images…',
+      'drop.processing': 'Processing {cur} / {total}',
+      'import.empty': 'No images yet',
+      'import.count': '{n} images imported',
+      'import.count_one': '{n} image imported',
+      'import.local': 'Read locally only',
+
+      /* Direction */
+      'direction.vertical': 'Vertical',
+      'direction.horizontal': 'Horizontal',
+
+      /* Target size & layout */
+      'target.width': 'Target width',
+      'target.height': 'Target height',
+      'target.widthLower': 'target width',
+      'target.heightLower': 'target height',
+      'target.optional': 'Optional · auto',
+      'target.placeholder': 'Auto',
+      'target.hintAuto': 'Leave empty to match the largest {dim}',
+      'target.hintAutoWith': 'Leave empty to match the largest {dim} (currently {v} px)',
+      'dim.width': 'width',
+      'dim.height': 'height',
+      'gap.label': 'Gap',
+      'gap.numberAria': 'Gap in pixels',
+      'gap.rangeAria': 'Gap slider',
+      'margin.label': 'Margin',
+      'margin.numberAria': 'Margin in pixels',
+      'margin.rangeAria': 'Margin slider',
+      'bg.label': 'Background',
+      'bg.pickerAria': 'Pick a background color',
+      'bg.hexAria': 'Background hex value, e.g. #FFFFFF',
+      'bg.swatchesAria': 'Preset background colors',
+      'bg.swatch.white': 'White background',
+      'bg.swatch.ink': 'Dark ink background',
+      'bg.swatch.gray': 'Light gray background',
+      'bg.swatch.cream': 'Cream background',
+      'bg.swatch.blue': 'Light blue background',
+      'align.label': 'Alignment',
+      'align.left': 'Left',
+      'align.center': 'Center',
+      'align.right': 'Right',
+      'align.top': 'Top',
+      'align.bottom': 'Bottom',
+
+      /* Export & summary */
+      'format.aria': 'Export format',
+      'quality.label': 'JPEG quality',
+      'quality.aria': 'JPEG quality slider',
+      'quality.small': 'Smaller file',
+      'quality.high': 'Higher quality',
+      'summary.size': 'Final export size',
+      'summary.format': 'Format',
+      'format.pngSummary': 'PNG · Lossless',
+      'format.jpegSummary': 'JPEG · Quality {q}',
+      'limit.title': 'Export size is out of range',
+      'limit.note': 'Current {device} limits: ≤ {side} px per side and ≤ {mp} MP total. Export is blocked beyond these limits to avoid crashing the browser.',
+      'device.mobile': 'mobile',
+      'device.desktop': 'desktop',
+      'limits.tip': 'Current device limits: ≤ {side} px per side and ≤ {mp} MP total.',
+      'export.btn': 'Generate & download',
+      'export.btnBusy': 'Generating…',
+      'export.failedTitle': 'Export failed',
+      'export.titleNoImages': 'Add some images first',
+      'export.titleBusy': 'Generating, please wait',
+      'export.titleImporting': 'Importing images, please wait',
+      'export.titleInvalid': 'Export size is out of range — adjust and try again',
+
+      /* Image list */
+      'list.title': 'Images',
+      'list.aria': 'Imported images',
+      'list.count': '{n} images',
+      'list.count_one': '{n} image',
+      'list.add': 'Add',
+      'list.addTitle': 'Add more images',
+      'list.clear': 'Clear',
+      'list.clearTitle': 'Clear all images',
+      'list.clearArmed': 'Clear all?',
+      'list.clearArmedTitle': 'Click again to confirm clearing all images',
+      'list.emptyTitle': 'No images yet',
+      'list.emptyText': 'Imported images appear here — drag them or use the arrows to reorder',
+      'item.dragTitle': 'Drag to reorder',
+      'item.orderTitle': 'Position: {n}',
+      'item.dimsTitle': 'Original size: {w} × {h} px',
+      'item.moveUp': 'Move up “{name}”',
+      'item.moveDown': 'Move down “{name}”',
+      'item.remove': 'Remove “{name}”',
+
+      /* Screen-reader announcements */
+      'announce.moved': 'Moved “{name}” to position {pos}',
+      'announce.removed': 'Removed “{name}”',
+      'announce.cleared': 'Cleared all {n} images',
+      'announce.cleared_one': 'Cleared {n} image',
+      'announce.added': 'Added {n} images',
+      'announce.added_one': 'Added {n} image',
+      'announce.importFailed': 'Import failed',
+      'announce.dirVertical': 'Switched to vertical layout',
+      'announce.dirHorizontal': 'Switched to horizontal layout',
+
+      /* Preview */
+      'preview.title': 'Live preview',
+      'preview.waiting': 'Waiting',
+      'preview.auto': 'Live',
+      'preview.stageAria': 'Stitch preview — scroll to see the whole image',
+      'preview.emptyTitle': 'No images yet',
+      'preview.emptyText': 'The stitched result appears here as soon as you add images',
+      'preview.canvasAria': 'Stitch preview, {n} images, export size {w} by {h} pixels',
+      'preview.canvasAria_one': 'Stitch preview, {n} image, export size {w} by {h} pixels',
+      'preview.canvasIdle': 'Stitch preview canvas',
+      'preview.unavailableTitle': 'Preview unavailable',
+      'preview.unavailableText': 'The image may be too large — lower the target size or use fewer images',
+      'preview.scaleNote': 'Preview is scaled down; the exported file is full quality',
+      'scroll.vertical': 'Scroll up and down to see the whole image',
+      'scroll.horizontal': 'Scroll left and right to see the whole image',
+      'busy.title': 'Rendering the full-size image…',
+      'busy.text': 'Large images may take a few seconds',
+
+      /* Modal & export success guidance */
+      'modal.close': 'Close dialog',
+      'modal.ok': 'Got it',
+      'modal.imageAlt': 'Exported long image preview',
+      'modal.defaultImageAlt': 'Image preview',
+      'success.title': 'Long image ready',
+      'success.imageAlt': 'Exported long image, long-press to save',
+      'success.hint': 'Long-press the image to save · or tap “Open in new tab”',
+      'success.openNewTab': 'Open in new tab',
+      'success.done': 'Done',
+      'guide.iosAuto': 'Automatic download was attempted. If nothing was saved to Photos or Files, long-press the image below and choose “Save to Photos”, or open it in a new tab and save it.',
+      'guide.iosManual': 'This browser does not support direct downloads. Long-press the image below and choose “Save to Photos”, or open it in a new tab and save it.',
+      'guide.auto': 'Automatic download was attempted. If no file was saved, long-press the image to save it, or open it in a new tab and save it from there.',
+      'guide.manual': 'This browser does not support direct downloads. Long-press the image to save it, or open it in a new tab and save it from there.',
+
+      /* Toasts */
+      'toast.importBusy': 'Importing images, please wait…',
+      'toast.added': '{n} images added',
+      'toast.added_one': '{n} image added',
+      'toast.addedLarge': '{n} images added. Large images detected ({large}) — consider setting a target size',
+      'toast.addedLarge_one': '{n} image added. Large images detected ({large}) — consider setting a target size',
+      'toast.addedPrefix': 'Added {n}; ',
+      'toast.someFailed': '{failed} failed to import: {name} ({reason}){more}',
+      'toast.etc': ' and more',
+      'toast.importError': 'Something went wrong while importing — please try again',
+      'toast.noImages': 'Add at least one image first',
+      'toast.targetClamped': 'Target size is capped at {max} px and was adjusted automatically',
+      'toast.badColor': 'Invalid color — enter a hex value such as #FFFFFF',
+      'toast.exported': 'Long image ready — download started',
+
+      /* File reading & internal error reasons */
+      'file.untitled': 'Untitled file',
+      'file.untitledImage': 'Untitled image',
+      'err.timeout': 'Timed out',
+      'err.noDims': 'Could not read the image size',
+      'err.decode': 'This browser cannot decode the image',
+      'err.notImage': 'Unsupported image format',
+      'err.readFailed': 'Could not read the image',
+      'err.outputFailed': 'The browser could not produce an image file.',
+      'err.outputThrow': 'The browser failed while writing the image.',
+      'err.canvasContext': 'Could not create a canvas context',
+      'err.canvasProbe': 'Canvas pixels are not readable',
+      'err.canvasBlank': 'The canvas is blank',
+      'err.imageNotReady': 'The image is not ready',
+
+      /* Size validation & export failure messages */
+      'validate.empty': 'Add at least one image first.',
+      'validate.invalid': 'The computed export size is invalid — check the target size.',
+      'validate.sep': ', ',
+      'reason.width': 'Width {v} px',
+      'reason.height': 'Height {v} px',
+      'validate.overSide': 'Over the per-side limit of {max} px: {parts}.',
+      'validate.overArea': 'Total pixels ≈ {mp} MP, above the {max} MP limit.',
+      'advice.limit': 'Lower the {target}, use fewer images, or try smaller images.',
+      'exportErr.security': 'The browser blocked the export for security reasons.\n\nSave the images to this device and import them again, or try a different image format.',
+      'exportErr.canvas': 'The browser could not create a {dims} canvas — the export is probably too large or memory is low.\n\nLower the {target} or use fewer images and try again. {limits}',
+      'exportErr.blob': 'The canvas was drawn, but the browser could not produce an image file — possibly low memory.\n\nLower the {target}, use fewer images, or switch to JPEG and try again. {limits}',
+      'exportErr.notReady': 'Some images are still loading — please try again in a moment.',
+      'exportErr.throw': 'The browser failed while writing the image{detail}.\n\nLower the {target} or use fewer images and try again. {limits}',
+      'exportErr.generic': 'Something went wrong while generating the image{detail}.\n\nLower the {target} or use fewer images and try again. If it keeps happening, try another browser or the JPEG format.',
+      'wrap.paren': ' ({x})'
+    }
+  };
+
+  let currentLang = 'zh';
+
+  /** 把 {name} 形式的占位符替换为参数值 */
+  function fmt(template, params) {
+    if (!params) return template;
+    return String(template).replace(/\{(\w+)\}/g, function (m, key) {
+      return params[key] != null ? String(params[key]) : m;
+    });
+  }
+
+  /** 在当前语言字典里取词条；缺失时回退到中文，仍未找到则返回 key 本身（方便发现遗漏） */
+  function dictEntry(key) {
+    const cur = I18N[currentLang];
+    if (cur && Object.prototype.hasOwnProperty.call(cur, key)) return cur[key];
+    if (Object.prototype.hasOwnProperty.call(I18N.zh, key)) return I18N.zh[key];
+    return null;
+  }
+
+  /** 取当前语言的文案 */
+  function t(key, params) {
+    const raw = dictEntry(key);
+    return raw == null ? key : fmt(raw, params);
+  }
+
+  /** 取带单复数区分的文案：n === 1 且存在 `${key}_one` 时优先使用 */
+  function tCount(key, n, params) {
+    const merged = {};
+    if (params) {
+      for (const k in params) {
+        if (Object.prototype.hasOwnProperty.call(params, k)) merged[k] = params[k];
+      }
+    }
+    merged.n = n;
+    if (n === 1) {
+      const one = dictEntry(key + '_one');
+      if (one != null) return fmt(one, merged);
+    }
+    return t(key, merged);
+  }
+
+  /** 决定初始语言：本地记住的选择 > 浏览器语言（中文环境用中文，其余用英文） */
+  function detectLang() {
+    try {
+      const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+      if (saved === 'zh' || saved === 'en') return saved;
+    } catch (_) { /* 隐私模式等场景下 localStorage 不可用，忽略 */ }
+    const navLang = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return /^zh/i.test(navLang) ? 'zh' : 'en';
+  }
 
   /* ============================================================
      一、常量、设备能力与状态
@@ -1569,6 +2084,7 @@
   let toastTimer = 0;
   let toastHideTimer = 0;
   let dragState = { id: null, overId: null, before: false };
+  let importProgress = { current: 0, total: 0 }; // 供切换语言时重绘导入进度文案
 
   // 所有导出产生的 Blob URL 都记录在此，便于页面卸载时统一释放
   const exportUrls = new Set();
@@ -1583,6 +2099,7 @@
   const dropSub = $('#dropSub');
   const importSummary = $('#importSummary');
   const fileInput = $('#fileInput');
+  const langSwitch = $('#langSwitch');
 
   const directionGroup = $('#directionGroup');
   const alignGroup = $('#alignGroup');
@@ -1733,6 +2250,7 @@
     window.clearTimeout(toastHideTimer);
     toast.classList.remove('is-show');
     toast.hidden = true;
+    toastText.textContent = '';
   }
 
   function handleModalKeydown(e) {
@@ -1794,7 +2312,7 @@
 
     if (options.imageUrl) {
       modalImage.src = options.imageUrl;
-      modalImage.alt = options.imageAlt || '图片预览';
+      modalImage.alt = options.imageAlt || t('modal.defaultImageAlt');
       modalImageWrap.hidden = false;
       modalImageWrap.scrollTop = 0;
       modalImageWrap.scrollLeft = 0;
@@ -1815,7 +2333,7 @@
     modalActions.innerHTML = '';
     const actions = (Array.isArray(options.actions) && options.actions.length)
       ? options.actions
-      : [{ label: '我知道了', variant: 'primary', onClick: closeModal }];
+      : [{ label: t('modal.ok'), variant: 'primary', onClick: closeModal }];
 
     actions.forEach(function (action) {
       let el;
@@ -1857,6 +2375,10 @@
     document.removeEventListener('keydown', handleModalKeydown, true);
     modalActions.innerHTML = '';
     modalImage.removeAttribute('src');
+    // 清空上一次的文案，避免隐藏的弹窗里残留旧语言内容
+    modalTitle.textContent = '';
+    modalText.textContent = '';
+    modalHint.textContent = '';
 
     const cleanup = modalOnClose;
     modalOnClose = null;
@@ -1864,11 +2386,16 @@
     modalPrevFocus = null;
 
     if (cleanup) {
-      try { cleanup(); } catch (err) { console.error('弹窗清理失败', err); }
+      try { cleanup(); } catch (err) { console.error('Modal cleanup failed', err); }
     }
     if (shouldRestore && prev && typeof prev.focus === 'function' && document.contains(prev)) {
-      requestAnimationFrame(function () {
+      const restore = function () {
         try { prev.focus({ preventScroll: true }); } catch (_) { /* 忽略 */ }
+      };
+      // 弹窗已隐藏，先同步恢复一次；再在下一帧补一次，防止个别浏览器在布局未完成时忽略焦点
+      restore();
+      requestAnimationFrame(function () {
+        if (document.activeElement !== prev) restore();
       });
     }
   }
@@ -1960,31 +2487,36 @@
   }
 
   function validatePlan(p) {
-    if (!p) return { ok: false, reasons: ['请先添加至少一张图片。'] };
+    if (!p) return { ok: false, reasons: [t('validate.empty')] };
     const reasons = [];
     if (!Number.isFinite(p.width) || !Number.isFinite(p.height) || p.width < 1 || p.height < 1) {
-      reasons.push('计算出的导出尺寸无效，请检查目标尺寸。');
+      reasons.push(t('validate.invalid'));
       return { ok: false, reasons: reasons };
     }
     const widthOver = p.width > LIMITS.maxSide;
     const heightOver = p.height > LIMITS.maxSide;
     if (widthOver || heightOver) {
       const parts = [];
-      if (widthOver) parts.push('宽度 ' + formatInt(p.width) + ' px');
-      if (heightOver) parts.push('高度 ' + formatInt(p.height) + ' px');
-      reasons.push(parts.join('、') + ' 超过单边上限 ' + formatInt(LIMITS.maxSide) + ' px。');
+      if (widthOver) parts.push(t('reason.width', { v: formatInt(p.width) }));
+      if (heightOver) parts.push(t('reason.height', { v: formatInt(p.height) }));
+      reasons.push(t('validate.overSide', {
+        parts: parts.join(t('validate.sep')),
+        max: formatInt(LIMITS.maxSide)
+      }));
     }
     const area = p.width * p.height;
     if (area > LIMITS.maxArea) {
-      reasons.push('总像素约 ' + (area / 1000000).toFixed(1) + ' MP，超过 ' +
-        formatInt(LIMITS.maxArea / 1000000) + ' MP 的安全上限。');
+      reasons.push(t('validate.overArea', {
+        mp: (area / 1000000).toFixed(1),
+        max: formatInt(LIMITS.maxArea / 1000000)
+      }));
     }
     return { ok: reasons.length === 0, reasons: reasons };
   }
 
   function limitAdvice(p) {
-    const targetName = p.vertical ? '目标宽度' : '目标高度';
-    return '请降低' + targetName + '、减少图片数量，或换用尺寸更小的图片后重试。';
+    const targetName = t(p.vertical ? 'target.widthLower' : 'target.heightLower');
+    return t('advice.limit', { target: targetName });
   }
 
   /* ============================================================
@@ -1993,17 +2525,17 @@
   function updateTargetHint() {
     const vertical = state.direction === 'vertical';
     const ext = getExtremes();
-    const dimName = vertical ? '宽度' : '高度';
+    const dim = t(vertical ? 'dim.width' : 'dim.height');
     const autoValue = vertical ? ext.maxWidth : ext.maxHeight;
     targetHint.textContent = autoValue > 0
-      ? '留空则统一为图片中的最大' + dimName + '（当前 ' + autoValue + ' px）'
-      : '留空则统一为图片中的最大' + dimName;
+      ? t('target.hintAutoWith', { dim: dim, v: autoValue })
+      : t('target.hintAuto', { dim: dim });
   }
 
   function updateSummaryFormat() {
     summaryFormat.textContent = state.format === 'png'
-      ? 'PNG · 无损压缩'
-      : 'JPEG · 质量 ' + state.quality.toFixed(2);
+      ? t('format.pngSummary')
+      : t('format.jpegSummary', { q: state.quality.toFixed(2) });
   }
 
   function applyDirectionUI() {
@@ -2015,13 +2547,13 @@
       btn.setAttribute('aria-pressed', String(active));
     });
 
-    targetLabel.textContent = vertical ? '目标宽度' : '目标高度';
+    targetLabel.textContent = t(vertical ? 'target.width' : 'target.height');
     targetInput.value = vertical ? state.targetWidth : state.targetHeight;
 
-    // 对齐按钮的文案与图标方向随拼接方向变化
+    // 对齐按钮的文案与图标方向随拼接方向与界面语言变化
     const alignTexts = vertical
-      ? { start: '左对齐', center: '居中', end: '右对齐' }
-      : { start: '顶部对齐', center: '居中', end: '底部对齐' };
+      ? { start: t('align.left'), center: t('align.center'), end: t('align.right') }
+      : { start: t('align.top'), center: t('align.center'), end: t('align.bottom') };
 
     $$('.seg-btn', alignGroup).forEach(function (btn) {
       const key = btn.dataset.align;
@@ -2031,7 +2563,7 @@
       if (iconWrap) iconWrap.classList.toggle('rotated', !vertical);
     });
 
-    scrollHint.textContent = vertical ? '上下滚动查看完整长图' : '左右滚动查看完整长图';
+    scrollHint.textContent = t(vertical ? 'scroll.vertical' : 'scroll.horizontal');
     updateTargetHint();
   }
 
@@ -2086,11 +2618,12 @@
     if (!plan) {
       summarySize.textContent = '-- × -- px';
       summarySize.classList.remove('is-invalid');
-      previewSizePill.textContent = '等待导入';
+      previewSizePill.textContent = t('preview.waiting');
       previewSizePill.className = 'size-pill is-muted';
       limitWarning.hidden = true;
+      limitWarningText.textContent = '';
       exportBtn.disabled = true;
-      exportBtn.title = '请先添加图片';
+      exportBtn.title = t('export.titleNoImages');
     } else {
       const dims = plan.width + ' × ' + plan.height + ' px';
       summarySize.textContent = dims;
@@ -2101,14 +2634,15 @@
 
       if (validation.ok) {
         limitWarning.hidden = true;
+        limitWarningText.textContent = '';
       } else {
         limitWarning.hidden = false;
         limitWarningText.textContent = validation.reasons.join(' ') + ' ' + limitAdvice(plan);
       }
       exportBtn.disabled = isExporting || isImporting || !validation.ok;
-      exportBtn.title = isExporting ? '正在生成，请稍候'
-        : isImporting ? '正在导入图片，请稍候'
-        : !validation.ok ? '导出尺寸超出安全范围，请调整后重试' : '';
+      exportBtn.title = isExporting ? t('export.titleBusy')
+        : isImporting ? t('export.titleImporting')
+        : !validation.ok ? t('export.titleInvalid') : '';
     }
 
     updateSummaryFormat();
@@ -2128,15 +2662,15 @@
   }
 
   function resetPreviewPlaceholder() {
-    previewEmptyTitle.textContent = '等待添加图片';
-    previewEmptyText.textContent = '导入图片后，这里会实时显示拼接效果';
+    previewEmptyTitle.textContent = t('preview.emptyTitle');
+    previewEmptyText.textContent = t('preview.emptyText');
   }
 
   function showPreviewUnavailable() {
     canvasHolder.hidden = true;
     previewEmpty.hidden = false;
-    previewEmptyTitle.textContent = '预览暂时无法显示';
-    previewEmptyText.textContent = '图片尺寸可能过大，请降低目标尺寸或减少图片数量后重试';
+    previewEmptyTitle.textContent = t('preview.unavailableTitle');
+    previewEmptyText.textContent = t('preview.unavailableText');
   }
 
   function renderPreview() {
@@ -2213,7 +2747,7 @@
     previewCanvas.style.width = cssW + 'px';
     previewCanvas.style.height = cssH + 'px';
     previewCanvas.setAttribute('aria-label',
-      '拼接预览，共 ' + p.itemCount + ' 张图片，导出尺寸 ' + p.width + ' 乘 ' + p.height + ' 像素');
+      tCount('preview.canvasAria', p.itemCount, { w: p.width, h: p.height }));
 
     const ctx = previewCanvas.getContext('2d');
     if (!ctx) {
@@ -2235,7 +2769,7 @@
         ctx.drawImage(pl.item.img, pl.x * sx, pl.y * sy, pl.w * sx, pl.h * sy);
       }
     } catch (err) {
-      console.error('预览渲染失败：', err);
+      console.error('Preview render failed:', err);
       showPreviewUnavailable();
       return;
     }
@@ -2251,9 +2785,10 @@
      ============================================================ */
   function updateClearButton() {
     clearBtn.classList.toggle('is-armed', clearArmed);
-    clearBtnText.textContent = clearArmed ? '确认清空？' : '清空';
-    clearBtn.setAttribute('aria-label', clearArmed ? '再次点击确认清空全部图片' : '清空全部图片');
-    clearBtn.title = clearArmed ? '再次点击确认清空全部图片' : '清空全部图片';
+    clearBtnText.textContent = t(clearArmed ? 'list.clearArmed' : 'list.clear');
+    const label = t(clearArmed ? 'list.clearArmedTitle' : 'list.clearTitle');
+    clearBtn.setAttribute('aria-label', label);
+    clearBtn.title = label;
   }
 
   function createActionButton(action, iconId, label, disabled, extraClass) {
@@ -2279,7 +2814,7 @@
       const handle = document.createElement('span');
       handle.className = 'drag-handle';
       handle.setAttribute('aria-hidden', 'true');
-      handle.title = '按住拖动排序';
+      handle.title = t('item.dragTitle');
       handle.innerHTML = iconMarkup('i-grip');
       li.appendChild(handle);
     }
@@ -2306,11 +2841,11 @@
     const order = document.createElement('span');
     order.className = 'item-index';
     order.textContent = String(index + 1);
-    order.title = '当前顺序：第 ' + (index + 1) + ' 张';
+    order.title = t('item.orderTitle', { n: index + 1 });
     const dims = document.createElement('span');
     dims.className = 'item-dims';
     dims.textContent = item.width + '×' + item.height;
-    dims.title = '原始尺寸：' + item.width + ' × ' + item.height + ' px';
+    dims.title = t('item.dimsTitle', { w: item.width, h: item.height });
     meta.appendChild(order);
     meta.appendChild(dims);
     main.appendChild(name);
@@ -2318,9 +2853,9 @@
 
     const actions = document.createElement('div');
     actions.className = 'item-actions';
-    actions.appendChild(createActionButton('up', 'i-chevron-up', '上移「' + item.name + '」', index === 0));
-    actions.appendChild(createActionButton('down', 'i-chevron-down', '下移「' + item.name + '」', index === state.items.length - 1));
-    actions.appendChild(createActionButton('remove', 'i-trash', '删除「' + item.name + '」', false, 'is-danger'));
+    actions.appendChild(createActionButton('up', 'i-chevron-up', t('item.moveUp', { name: item.name }), index === 0));
+    actions.appendChild(createActionButton('down', 'i-chevron-down', t('item.moveDown', { name: item.name }), index === state.items.length - 1));
+    actions.appendChild(createActionButton('remove', 'i-trash', t('item.remove', { name: item.name }), false, 'is-danger'));
 
     li.appendChild(thumb);
     li.appendChild(main);
@@ -2366,8 +2901,8 @@
     imageList.appendChild(frag);
 
     const count = state.items.length;
-    listCount.textContent = count + ' 张';
-    importSummary.textContent = count > 0 ? '已导入 ' + count + ' 张图片' : '还没有导入图片';
+    listCount.textContent = tCount('list.count', count);
+    importSummary.textContent = count > 0 ? tCount('import.count', count) : t('import.empty');
     clearBtn.disabled = count === 0;
     updateClearButton();
 
@@ -2410,7 +2945,7 @@
 
     renderList({ keepScroll: true });
     focusListItemButton(id, delta < 0 ? 'up' : 'down');
-    announce('已将「' + item.name + '」移到第 ' + (targetIdx + 1) + ' 位');
+    announce(t('announce.moved', { name: item.name, pos: targetIdx + 1 }));
   }
 
   function removeItem(id) {
@@ -2432,7 +2967,7 @@
     } else {
       try { addBtn.focus(); } catch (_) { /* 忽略 */ }
     }
-    announce('已移除「' + removed.name + '」');
+    announce(t('announce.removed', { name: removed.name }));
   }
 
   function clearAll() {
@@ -2448,8 +2983,9 @@
 
     renderList();
     try { addBtn.focus(); } catch (_) { /* 忽略 */ }
-    announce('已清空全部 ' + count + ' 张图片');
-    showToast('已清空全部 ' + count + ' 张图片', 'info');
+    const message = tCount('announce.cleared', count);
+    announce(message);
+    showToast(message, 'info');
   }
 
   function armOrClearAll() {
@@ -2457,7 +2993,7 @@
     if (!clearArmed) {
       clearArmed = true;
       updateClearButton();
-      announce('再次点击确认清空全部图片');
+      announce(t('list.clearArmedTitle'));
       window.clearTimeout(clearTimer);
       clearTimer = window.setTimeout(function () {
         clearArmed = false;
@@ -2493,7 +3029,7 @@
     }
     state.items.splice(insertAt, 0, movedItem);
     renderList({ keepScroll: true });
-    announce('已将「' + movedItem.name + '」移到第 ' + (insertAt + 1) + ' 位');
+    announce(t('announce.moved', { name: movedItem.name, pos: insertAt + 1 }));
   }
 
   imageList.addEventListener('dragstart', function (e) {
@@ -2570,13 +3106,16 @@
   function setImportingUI(active, current, total) {
     dropzone.classList.toggle('is-busy', active);
     dropzone.setAttribute('aria-busy', String(active));
-    dropMain.textContent = active ? '正在读取图片…' : '点击选择图片，或拖拽到此处';
-    dropSub.textContent = active ? '正在处理 ' + (current || 0) + ' / ' + (total || 0) : '支持 JPG、PNG、WebP、GIF 等格式，可多选';
+    if (active) importProgress = { current: current || 0, total: total || 0 };
+    dropMain.textContent = active ? t('drop.reading') : t('drop.main');
+    dropSub.textContent = active
+      ? t('drop.processing', { cur: current || 0, total: total || 0 })
+      : t('drop.sub');
     fileInput.disabled = active;
     addBtn.disabled = active;
     if (active) {
       exportBtn.disabled = true;
-      exportBtn.title = '正在导入图片，请稍候';
+      exportBtn.title = t('export.titleImporting');
     }
   }
 
@@ -2592,7 +3131,7 @@
         img.onload = null;
         img.onerror = null;
         URL.revokeObjectURL(url);
-        reject(new Error('读取超时'));
+        reject(new Error(t('err.timeout')));
       }, HIDDEN_FILE_TIMEOUT);
 
       img.onload = function () {
@@ -2605,13 +3144,13 @@
         const h = img.naturalHeight || img.height;
         if (!w || !h) {
           URL.revokeObjectURL(url);
-          reject(new Error('无法识别图片尺寸'));
+          reject(new Error(t('err.noDims')));
           return;
         }
         resolve({
           id: id,
           file: file,
-          name: file.name || '未命名图片',
+          name: file.name || t('file.untitledImage'),
           url: url,
           width: w,
           height: h,
@@ -2627,7 +3166,7 @@
         img.onload = null;
         img.onerror = null;
         URL.revokeObjectURL(url);
-        reject(new Error('当前浏览器无法解码该图片'));
+        reject(new Error(t('err.decode')));
       };
 
       img.decoding = 'async';
@@ -2640,7 +3179,7 @@
     const all = Array.prototype.slice.call(fileList || []);
     if (!all.length) return Promise.resolve();
     if (isImporting) {
-      showToast('正在导入图片，请稍候…', 'info');
+      showToast(t('toast.importBusy'), 'info');
       return Promise.resolve();
     }
 
@@ -2656,15 +3195,15 @@
       for (let i = 0; i < all.length; i++) {
         const file = all[i];
         if (!looksLikeImage(file)) {
-          failed.push({ name: file && file.name ? file.name : '未命名文件', reason: '不是支持的图片格式' });
+          failed.push({ name: file && file.name ? file.name : t('file.untitled'), reason: t('err.notImage') });
         } else {
           try {
             const item = await loadImageFile(file, nextId);
             nextId += 1;
             loaded.push(item);
           } catch (err) {
-            const reason = err && err.message ? err.message : '无法读取图片';
-            failed.push({ name: file && file.name ? file.name : '未命名图片', reason: reason });
+            const reason = err && err.message ? err.message : t('err.readFailed');
+            failed.push({ name: file && file.name ? file.name : t('file.untitledImage'), reason: reason });
           }
         }
         setImportingUI(true, i + 1, all.length);
@@ -2685,10 +3224,15 @@
 
       if (failed.length) {
         const first = failed[0];
+        const prefix = loaded.length ? t('toast.addedPrefix', { n: loaded.length }) : '';
+        const more = failed.length > 1 ? t('toast.etc') : '';
         showToast(
-          (loaded.length ? '已添加 ' + loaded.length + ' 张，' : '') +
-          failed.length + ' 张未能导入：' + first.name + '（' + first.reason + '）' +
-          (failed.length > 1 ? ' 等' : ''),
+          prefix + t('toast.someFailed', {
+            failed: failed.length,
+            name: first.name,
+            reason: first.reason,
+            more: more
+          }),
           'error', 5800
         );
       } else if (loaded.length) {
@@ -2696,20 +3240,20 @@
           return it.width * it.height > LIMITS.maxArea;
         }).length;
         if (largeCount > 0) {
-          showToast('已添加 ' + loaded.length + ' 张图片，其中 ' + largeCount + ' 张像素较大，建议设置目标尺寸', 'info', 4400);
+          showToast(tCount('toast.addedLarge', loaded.length, { large: largeCount }), 'info', 4400);
         } else {
-          showToast('已添加 ' + loaded.length + ' 张图片', 'success');
+          showToast(tCount('toast.added', loaded.length), 'success');
         }
       }
-      announce(loaded.length ? '已添加 ' + loaded.length + ' 张图片' : '图片导入失败');
+      announce(loaded.length ? tCount('announce.added', loaded.length) : t('announce.importFailed'));
     })();
 
     return run.catch(function (err) {
-      console.error('导入过程发生异常：', err);
+      console.error('Import failed:', err);
       isImporting = false;
       setImportingUI(false, 0, 0);
       refresh();
-      showToast('导入图片时出现异常，请重试', 'error');
+      showToast(t('toast.importError'), 'error');
     });
   }
 
@@ -2718,7 +3262,7 @@
      ============================================================ */
   function ExportError(message, code, detail) {
     this.name = 'ExportError';
-    this.message = message || '导出失败';
+    this.message = message || t('export.failedTitle');
     this.code = code || 'EXPORT_FAILED';
     this.detail = detail || '';
   }
@@ -2767,22 +3311,22 @@
         try {
           const dataURL = mime === 'image/jpeg' ? canvas.toDataURL(mime, quality) : canvas.toDataURL(mime);
           if (!dataURL || dataURL.indexOf('data:') !== 0) {
-            reject(new ExportError('浏览器未能输出图片文件。', 'BLOB_EMPTY'));
+            reject(new ExportError(t('err.outputFailed'), 'BLOB_EMPTY'));
             return;
           }
           resolve(dataURLToBlob(dataURL));
         } catch (err) {
-          reject(new ExportError('浏览器输出图片时出错。', 'TO_BLOB_THROW', err && err.message));
+          reject(new ExportError(t('err.outputThrow'), 'TO_BLOB_THROW', err && err.message));
         }
         return;
       }
       try {
         canvas.toBlob(function (blob) {
           if (blob && blob.size > 0) resolve(blob);
-          else reject(new ExportError('浏览器未能输出图片文件。', 'BLOB_EMPTY'));
+          else reject(new ExportError(t('err.outputFailed'), 'BLOB_EMPTY'));
         }, mime, quality);
       } catch (err) {
-        reject(new ExportError('浏览器输出图片时出错。', 'TO_BLOB_THROW', err && err.message));
+        reject(new ExportError(t('err.outputThrow'), 'TO_BLOB_THROW', err && err.message));
       }
     });
   }
@@ -2803,41 +3347,40 @@
   }
 
   function buildExportErrorMessage(err, p) {
-    const targetName = p.vertical ? '目标宽度' : '目标高度';
+    const target = t(p.vertical ? 'target.widthLower' : 'target.heightLower');
     const dims = p.width + ' × ' + p.height + ' px';
-    const limitsTip = '当前设备安全上限：单边 ≤ ' + formatInt(LIMITS.maxSide) + ' px，总像素 ≤ ' +
-      formatInt(LIMITS.maxArea / 1000000) + ' MP。';
+    const limits = t('limits.tip', {
+      side: formatInt(LIMITS.maxSide),
+      mp: formatInt(LIMITS.maxArea / 1000000)
+    });
     const code = err && err.code;
 
     if (err && err.name === 'SecurityError') {
-      return '浏览器出于安全限制阻止了图片导出。\n\n请将图片保存到本机后重新导入，或更换图片格式后再试。';
+      return t('exportErr.security');
     }
     if (code === 'CANVAS_CONTEXT' || code === 'CANVAS_BLANK') {
-      return '浏览器无法创建 ' + dims + ' 的画布，通常是因为导出尺寸过大或内存不足。\n\n' +
-        '请降低' + targetName + '或减少图片数量后重试。' + limitsTip;
+      return t('exportErr.canvas', { dims: dims, target: target, limits: limits });
     }
     if (code === 'BLOB_EMPTY') {
-      return '画布已合成，但浏览器未能输出图片文件，可能是内存不足导致的。\n\n' +
-        '请降低' + targetName + '、减少图片数量，或改用 JPEG 格式后重试。' + limitsTip;
+      return t('exportErr.blob', { target: target, limits: limits });
     }
     if (code === 'IMAGE_NOT_READY') {
-      return '有图片尚未加载完成，请稍后重试。';
+      return t('exportErr.notReady');
     }
     if (code === 'TO_BLOB_THROW') {
-      return '浏览器在输出图片时出错' + (err && err.detail ? '（' + err.detail + '）' : '') + '。\n\n' +
-        '请降低' + targetName + '或减少图片数量后重试。' + limitsTip;
+      const detail = err && err.detail ? t('wrap.paren', { x: err.detail }) : '';
+      return t('exportErr.throw', { detail: detail, target: target, limits: limits });
     }
-    const detail = err && err.message ? '（' + err.message + '）' : '';
-    return '生成图片时发生错误' + detail + '。\n\n' +
-      '请降低' + targetName + '或减少图片数量后重试；如果问题持续出现，可尝试更换浏览器或改用 JPEG 格式。';
+    const detail = err && err.message ? t('wrap.paren', { x: err.message }) : '';
+    return t('exportErr.generic', { detail: detail, target: target });
   }
 
   function showLimitError(p, reasons) {
     openModal({
       type: 'error',
-      title: '导出尺寸超出安全范围',
+      title: t('limit.title'),
       text: reasons.join('\n') + '\n\n' + limitAdvice(p),
-      actions: [{ label: '我知道了', variant: 'primary', onClick: function () { closeModal(); } }],
+      actions: [{ label: t('modal.ok'), variant: 'primary', onClick: function () { closeModal(); } }],
       returnFocus: exportBtn
     });
   }
@@ -2845,9 +3388,9 @@
   function showExportError(message) {
     openModal({
       type: 'error',
-      title: '导出失败',
+      title: t('export.failedTitle'),
       text: message,
-      actions: [{ label: '我知道了', variant: 'primary', onClick: function () { closeModal(); } }],
+      actions: [{ label: t('modal.ok'), variant: 'primary', onClick: function () { closeModal(); } }],
       returnFocus: exportBtn
     });
   }
@@ -2872,7 +3415,9 @@
     stageBusy.hidden = !active;
     exportBtn.classList.toggle('is-loading', active);
     exportBtn.setAttribute('aria-busy', String(active));
-    exportBtnText.textContent = active ? '正在生成…' : '生成并下载长图';
+    exportBtnText.textContent = active ? t('export.btnBusy') : t('export.btn');
+    // 导出期间同步按钮提示，避免仍显示导出前的“请先添加图片 / 尺寸超限”等旧原因
+    exportBtn.title = active ? t('export.titleBusy') : '';
     if (active) exportBtn.disabled = true;
   }
 
@@ -2895,31 +3440,27 @@
         triggerDownload(url, filename);
         autoTriggered = true;
       } catch (err) {
-        console.warn('自动下载触发失败：', err);
+        console.warn('Auto download failed:', err);
       }
     }
 
     if (needGuidance) {
       let guidance;
       if (IS_IOS) {
-        guidance = autoTriggered
-          ? '已尝试自动下载。如果没有保存到“相册”或“文件”，请长按下方图片，选择“存储到照片”，或在新窗口打开后保存。'
-          : '当前浏览器不支持直接下载，请长按下方图片选择“存储到照片”，或在新窗口打开后保存。';
+        guidance = autoTriggered ? t('guide.iosAuto') : t('guide.iosManual');
       } else {
-        guidance = autoTriggered
-          ? '已尝试自动下载。如果没有开始保存，请长按图片保存，或在新窗口打开图片后另存。'
-          : '当前浏览器不支持直接下载，请长按图片保存，或在新窗口打开图片后另存。';
+        guidance = autoTriggered ? t('guide.auto') : t('guide.manual');
       }
       openModal({
         type: 'success',
-        title: '长图已生成',
+        title: t('success.title'),
         text: guidance,
         imageUrl: url,
-        imageAlt: '导出的长图，可长按保存',
-        hint: '长按图片可保存到相册 · 也可以点击“在新窗口打开”',
+        imageAlt: t('success.imageAlt'),
+        hint: t('success.hint'),
         actions: [
-          { label: '在新窗口打开', variant: 'secondary', icon: 'i-external', href: url, target: '_blank', rel: 'noopener' },
-          { label: '完成', variant: 'primary', onClick: function () { closeModal(); } }
+          { label: t('success.openNewTab'), variant: 'secondary', icon: 'i-external', href: url, target: '_blank', rel: 'noopener' },
+          { label: t('success.done'), variant: 'primary', onClick: function () { closeModal(); } }
         ],
         returnFocus: exportBtn,
         onClose: function () {
@@ -2929,7 +3470,7 @@
       });
     } else {
       window.setTimeout(function () { revokeExportUrl(url); }, 60000);
-      showToast('长图已生成，下载已开始', 'success');
+      showToast(t('toast.exported'), 'success');
     }
   }
 
@@ -2938,7 +3479,7 @@
 
     const p = buildPlan();
     if (!p) {
-      showToast('请先添加至少一张图片', 'info');
+      showToast(t('toast.noImages'), 'info');
       return;
     }
     const validation = validatePlan(p);
@@ -2969,7 +3510,7 @@
       canvas.height = p.height;
 
       const ctx = canvas.getContext('2d');
-      if (!ctx) throw new ExportError('无法创建画布上下文', 'CANVAS_CONTEXT');
+      if (!ctx) throw new ExportError(t('err.canvasContext'), 'CANVAS_CONTEXT');
 
       // 先铺背景色，再进行一次 1 像素读回，尽早发现画布创建失败的极端情况
       ctx.fillStyle = snapshot.bg;
@@ -2978,10 +3519,10 @@
       try {
         probe = ctx.getImageData(0, 0, 1, 1).data;
       } catch (probeErr) {
-        throw new ExportError('画布创建后无法读取像素', 'CANVAS_BLANK');
+        throw new ExportError(t('err.canvasProbe'), 'CANVAS_BLANK');
       }
       if (!probe || probe[3] === 0) {
-        throw new ExportError('画布创建后为空', 'CANVAS_BLANK');
+        throw new ExportError(t('err.canvasBlank'), 'CANVAS_BLANK');
       }
 
       ctx.imageSmoothingEnabled = true;
@@ -2989,7 +3530,7 @@
 
       for (let i = 0; i < p.placements.length; i++) {
         const pl = p.placements[i];
-        if (!pl.item.img) throw new ExportError('图片尚未准备好', 'IMAGE_NOT_READY');
+        if (!pl.item.img) throw new ExportError(t('err.imageNotReady'), 'IMAGE_NOT_READY');
         // 使用整数像素坐标与等比缩放后的宽高绘制，不拉伸变形
         ctx.drawImage(pl.item.img, pl.x, pl.y, pl.w, pl.h);
       }
@@ -2998,12 +3539,12 @@
       const quality = snapshot.format === 'jpeg' ? snapshot.quality : undefined;
       const blob = await canvasToBlob(canvas, mime, quality);
       if (!blob || blob.size === 0) {
-        throw new ExportError('浏览器未能输出图片文件', 'BLOB_EMPTY');
+        throw new ExportError(t('err.outputFailed'), 'BLOB_EMPTY');
       }
 
       finishExport(blob, snapshot);
     } catch (err) {
-      console.error('导出失败：', err);
+      console.error('Export failed:', err);
       showExportError(buildExportErrorMessage(err, p));
     } finally {
       releaseCanvas(canvas);
@@ -3151,7 +3692,7 @@
       applyDirectionUI();
       refresh();
       schedulePreview(true);
-      announce(dir === 'vertical' ? '已切换为纵向长图' : '已切换为横向长图');
+      announce(t(dir === 'vertical' ? 'announce.dirVertical' : 'announce.dirHorizontal'));
     });
 
     /* ---------- 对齐方式 ---------- */
@@ -3186,7 +3727,7 @@
       if (raw !== normalized) {
         const n = Number(raw);
         if (raw !== '' && Number.isFinite(n) && n > MAX_TARGET) {
-          showToast('目标尺寸最大支持 ' + formatInt(MAX_TARGET) + ' px，已自动调整', 'info');
+          showToast(t('toast.targetClamped', { max: formatInt(MAX_TARGET) }), 'info');
         }
         targetInput.value = normalized;
       } else {
@@ -3227,7 +3768,7 @@
       const hex = normalizeHexColor(bgHex.value);
       if (!hex) {
         bgHex.value = state.bg.toUpperCase();
-        showToast('颜色格式无效，请输入如 #FFFFFF 的十六进制颜色', 'info');
+        showToast(t('toast.badColor'), 'info');
         return;
       }
       bgHex.value = hex.toUpperCase();
@@ -3298,12 +3839,95 @@
   }
 
   /* ============================================================
-     十一、初始化
+     十一、多语言切换：把当前语言套用到静态节点、动态内容与无障碍属性
+     ============================================================ */
+  function updateLimitNote() {
+    limitNote.textContent = t('limit.note', {
+      device: t(IS_MOBILE ? 'device.mobile' : 'device.desktop'),
+      side: formatInt(LIMITS.maxSide),
+      mp: formatInt(LIMITS.maxArea / 1000000)
+    });
+  }
+
+  /**
+   * 切换界面语言
+   * 覆盖范围：<html lang>、页面标题与描述、所有带 data-i18n* 的静态节点与属性、
+   * 以及全部由脚本生成的动态文案（摘要、警告、列表、按钮提示、预览、读屏播报等），
+   * 确保切换后不会有任何一处仍停留在另一种语言。
+   */
+  function applyLanguage(lang) {
+    currentLang = lang === 'en' ? 'en' : 'zh';
+    const html = document.documentElement;
+    html.lang = currentLang === 'en' ? 'en' : 'zh-CN';
+    html.setAttribute('data-lang', currentLang);
+
+    // 1. 文档级文案
+    document.title = t('meta.title');
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', t('meta.description'));
+
+    // 2. 静态节点：文本与无障碍属性
+    $$('[data-i18n]').forEach(function (el) {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    $$('[data-i18n-aria-label]').forEach(function (el) {
+      el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
+    });
+    $$('[data-i18n-title]').forEach(function (el) {
+      el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
+    });
+    $$('[data-i18n-placeholder]').forEach(function (el) {
+      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+    });
+    $$('[data-i18n-alt]').forEach(function (el) {
+      el.setAttribute('alt', t(el.getAttribute('data-i18n-alt')));
+    });
+
+    // 3. 语言开关自身状态
+    $$('.lang-btn').forEach(function (btn) {
+      const active = btn.getAttribute('data-lang') === currentLang;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+
+    // 4. 旧语言的 Toast 立即收起，避免两种语言混在一起
+    hideToast();
+
+    // 5. 由脚本生成、依赖语言的动态内容全部重算
+    updateLimitNote();
+    applyDirectionUI();               // 目标尺寸标签 / 对齐按钮 / 滚动提示 / 目标尺寸提示
+    applyAlignUI();
+    applyFormatUI();                  // 导出摘要中的格式文案与质量读数
+    if (isImporting) setImportingUI(true, importProgress.current, importProgress.total);
+    exportBtnText.textContent = isExporting ? t('export.btnBusy') : t('export.btn');
+    renderList({ keepScroll: true }); // 列表项无障碍文案、计数、导入摘要，并 refresh() 更新警告与按钮提示
+    schedulePreview();                // 预览画布的 aria-label 随下一次渲染刷新
+
+    // 6. 记住选择，下次打开保持同一语言
+    try { window.localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (_) { /* 忽略 */ }
+  }
+
+  function initLanguage() {
+    applyLanguage(detectLang());
+  }
+
+  function bindLanguageSwitch() {
+    if (!langSwitch) return;
+    langSwitch.addEventListener('click', function (e) {
+      const btn = e.target.closest ? e.target.closest('button[data-lang]') : null;
+      if (!btn || !langSwitch.contains(btn)) return;
+      const next = btn.getAttribute('data-lang');
+      if ((next !== 'zh' && next !== 'en') || next === currentLang) return;
+      applyLanguage(next);
+      announce(t('lang.switched'));
+    });
+  }
+
+  /* ============================================================
+     十二、初始化
      ============================================================ */
   function init() {
-    limitNote.textContent = '当前' + (IS_MOBILE ? '手机端' : '桌面端') + '安全上限：单边 ≤ ' +
-      formatInt(LIMITS.maxSide) + ' px，总像素 ≤ ' + formatInt(LIMITS.maxArea / 1000000) +
-      ' MP。超出时将禁止导出，避免浏览器崩溃。';
+    initLanguage(); // 先套用界面语言（本地记住的选择 > 浏览器语言），后续初始渲染直接使用当前语言
 
     syncRangeFill(gapRange);
     syncRangeFill(marginRange);
@@ -3315,6 +3939,7 @@
     bindNumberAndRange(gapNumber, gapRange, MAX_GAP, 'gap');
     bindNumberAndRange(marginNumber, marginRange, MAX_MARGIN, 'margin');
     initEvents();
+    bindLanguageSwitch();
 
     applyBgColor(state.bg, { syncHexInput: true }); // 内部会调用 refresh()
     renderList();

@@ -18,7 +18,7 @@
     需通过本地 HTTP 访问，不能直接双击打开（`file://` 会限制 Worker）：
     
     ```bash
-    cd LongPicToVideo            # 进入项目文件夹
+    cd LongImageToVideo            # 进入项目文件夹
     python3 -m http.server 8080  # 浏览器打开 http://localhost:8080/
     ```
 
